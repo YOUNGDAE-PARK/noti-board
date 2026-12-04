@@ -35,7 +35,7 @@ const DEFAULT_DATA = {
       author: '가족 공지',
       color: 'blue',
       date: '2026-12-03',
-      text: '겨울방학 동안 고1 공통수학·영어 기초와 파이썬/Figma를 가볍게 예습하고, 기숙사 준비물 리스트를 함께 체크해요!',
+      text: '겨울방학 동안 고1 공통수학·영어 기초와 파이썬/Figma를 가볍게 예습하고, 기숙사 준비물 리스트를 함께 체크해요',
     },
   ],
   routines: ['스픽', '영어', '국어'],
@@ -378,7 +378,7 @@ function renderRoutines() {
   }
 
   if (routines.length === 0) {
-    container.innerHTML = '<div class="empty-state">설정(⚙️)에서 루틴 항목을 추가해 주세요.</div>';
+    container.innerHTML = '<div class="empty-state">설정에서 루틴 항목을 추가해 주세요</div>';
     return;
   }
 
@@ -386,7 +386,7 @@ function renderRoutines() {
     const checked = Boolean(dayLogs[name]);
     return `
       <button type="button" class="routine-item ${checked ? 'checked' : ''}" onclick="toggleRoutine('${escapeHtml(name)}')">
-        <span class="routine-check-box">${checked ? '✓' : ''}</span>
+        <span class="routine-check-box" aria-hidden="true">${checked ? ICON_CHECK : ''}</span>
         <span>${escapeHtml(name)}</span>
       </button>
     `;
@@ -401,10 +401,12 @@ window.toggleRoutine = function (name) {
   renderRoutines();
 };
 
-const ICON_EDIT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
-const ICON_CLOSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-const ICON_LINK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--primary)"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
-const ICON_DOT = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--primary)"><circle cx="12" cy="12" r="4"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const ICON_EDIT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+const ICON_CLOSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+const ICON_LINK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="inline-icon"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+const ICON_EXTERNAL = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+const ICON_DOT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="inline-icon"><circle cx="12" cy="12" r="3"/></svg>';
 
 // 1. D-Day 렌더링 (수동 D-Day + 90일 이내 달력 일정 자동 표시)
 function renderDdays() {
@@ -437,7 +439,7 @@ function renderDdays() {
     .sort((a, b) => a.diff - b.diff);
 
   if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">표시할 D-Day가 없습니다.</div>';
+    container.innerHTML = '<div class="empty-state">표시할 D-Day가 없습니다</div>';
     return;
   }
 
@@ -485,7 +487,7 @@ function renderDocs() {
   });
 
   if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">조건에 맞는 문서가 없습니다.</div>';
+    container.innerHTML = '<div class="empty-state">조건에 맞는 문서가 없습니다</div>';
     return;
   }
 
@@ -500,9 +502,9 @@ function renderDocs() {
       </div>
       <div class="doc-actions">
         ${doc.isBuiltinSummary ? `<button class="btn btn-sm btn-outline" onclick="openBuiltinSummary()">핵심 요약</button>` : ''}
-        <button class="btn btn-sm btn-primary" onclick="openDocPreview('${doc.id}')">미리보기</button>
-        <a class="btn btn-sm btn-outline" href="${escapeHtml(doc.url)}" target="_blank" rel="noopener noreferrer">열기 ↗</a>
-        <button class="btn btn-icon-sm" onclick="deleteItem('docs', '${doc.id}')" title="삭제">${ICON_CLOSE}</button>
+        <button class="btn btn-sm btn-outline" onclick="openDocPreview('${doc.id}')">미리보기</button>
+        <a class="btn btn-sm btn-outline" href="${escapeHtml(doc.url)}" target="_blank" rel="noopener noreferrer"><span>열기</span>${ICON_EXTERNAL}</a>
+        <button class="btn btn-icon-sm" onclick="deleteItem('docs', '${doc.id}')" title="삭제" aria-label="삭제">${ICON_CLOSE}</button>
       </div>
     </div>
   `).join('');
@@ -570,15 +572,15 @@ function renderBookmarks() {
   );
 
   if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">등록된 북마크가 없습니다.</div>';
+    container.innerHTML = '<div class="empty-state">등록된 북마크가 없습니다</div>';
     return;
   }
 
   container.innerHTML = items.map((b) => `
     <div class="bookmark-card">
-      <button class="card-delete-btn" onclick="deleteItem('bookmarks', '${b.id}')" title="삭제">${ICON_CLOSE}</button>
-      <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit;">
-        <div class="bookmark-title" style="display:flex;align-items:center;gap:6px;">${ICON_LINK}<span>${escapeHtml(b.title)}</span></div>
+      <button class="card-delete-btn" onclick="deleteItem('bookmarks', '${b.id}')" title="삭제" aria-label="삭제">${ICON_CLOSE}</button>
+      <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer" class="bookmark-link">
+        <div class="bookmark-title">${ICON_LINK}<span>${escapeHtml(b.title)}</span></div>
         ${b.desc ? `<div class="bookmark-desc">${escapeHtml(b.desc)}</div>` : ''}
       </a>
     </div>
@@ -634,16 +636,16 @@ function renderSelectedEvents() {
   );
 
   if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">등록된 일정이 없습니다.</div>';
+    container.innerHTML = '<div class="empty-state">등록된 일정이 없습니다</div>';
     return;
   }
 
   container.innerHTML = items.map((ev) => `
     <div class="event-item">
-      <span style="display:flex;align-items:center;gap:8px;min-width:0;word-break:break-word;">${ICON_DOT}<span>${escapeHtml(ev.title)}</span></span>
+      <span class="event-title-wrap">${ICON_DOT}<span>${escapeHtml(ev.title)}</span></span>
       <div class="event-actions">
-        <button class="btn btn-icon-sm" onclick="openEditEventModal('${ev.id}')" title="수정">${ICON_EDIT}</button>
-        <button class="btn btn-icon-sm" onclick="deleteItem('events', '${ev.id}')" title="삭제">${ICON_CLOSE}</button>
+        <button class="btn btn-icon-sm" onclick="openEditEventModal('${ev.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button>
+        <button class="btn btn-icon-sm" onclick="deleteItem('events', '${ev.id}')" title="삭제" aria-label="삭제">${ICON_CLOSE}</button>
       </div>
     </div>
   `).join('');
@@ -659,7 +661,7 @@ function renderMemos() {
   );
 
   if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">작성된 메모가 없습니다.</div>';
+    container.innerHTML = '<div class="empty-state">작성된 메모가 없습니다</div>';
     return;
   }
 

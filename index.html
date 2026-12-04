@@ -4,25 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>윤하네 공유 보드</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <!-- 가족 PIN 잠금 오버레이 -->
   <div id="lockScreen" class="lock-overlay hidden" aria-hidden="true">
     <div class="lock-card">
-      <div class="lock-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div class="lock-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
       <h2>가족 전용 대시보드</h2>
-      <p>가족 비밀번호(PIN)를 입력해 주세요.</p>
+      <p>가족 비밀번호(PIN)를 입력해 주세요</p>
       <form id="unlockForm" class="lock-form">
         <input type="password" id="pinInput" placeholder="비밀번호 입력 (기본: 2027)" autocomplete="off" required />
         <button type="submit" class="btn btn-primary">열기</button>
       </form>
-      <p id="pinError" class="error-text hidden">비밀번호가 일치하지 않습니다.</p>
+      <p id="pinError" class="error-text hidden">비밀번호가 일치하지 않습니다</p>
     </div>
   </div>
 
@@ -30,24 +32,24 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </span>
         <div>
           <h1>윤하네 공유 보드</h1>
-          <p id="todayText" class="subtitle">오늘 날짜 불러오는 중...</p>
+          <p id="todayText" class="subtitle">오늘 날짜 불러오는 중</p>
         </div>
       </div>
 
       <div class="topbar-actions">
         <div class="search-box">
           <span class="search-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </span>
-          <input type="text" id="globalSearch" placeholder="문서, 일정, 메모, 북마크 검색..." />
+          <input type="text" id="globalSearch" placeholder="검색" aria-label="문서, 일정, 메모, 북마크 검색" />
         </div>
-        <button id="settingsBtn" class="btn btn-icon" title="잠금 및 대시보드 설정" aria-label="설정">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <button id="settingsBtn" class="btn btn-icon" title="대시보드 설정" aria-label="설정">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </div>
     </div>
@@ -55,17 +57,14 @@
 
   <!-- 메인 대시보드 -->
   <main class="container">
-    <!-- 상단 Bento 2열: 좌(D-Day + 데일리 루틴) / 우(가족 메모 보드) -->
+    <!-- 상단 2열: 좌(D-Day + 데일리 루틴) / 우(가족 메모 보드) -->
     <div class="top-bento-grid">
       <div class="bento-left-stack">
         <!-- D-Day -->
         <section class="card dday-section">
           <div class="section-header">
-            <h2 class="section-title">
-              <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              주요 D-Day
-            </h2>
-            <button id="addDdayBtn" class="btn btn-sm btn-primary">+ 추가</button>
+            <h2 class="section-title">주요 D-Day</h2>
+            <button id="addDdayBtn" class="btn btn-sm btn-outline">추가</button>
           </div>
           <div id="ddayList" class="dday-grid"></div>
         </section>
@@ -74,19 +73,16 @@
         <section class="card routine-section">
           <div class="section-header">
             <div class="routine-title-wrap">
-              <h2 class="section-title">
-                <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                데일리 루틴
-              </h2>
+              <h2 class="section-title">데일리 루틴</h2>
               <span id="routineSummary" class="routine-summary">0 / 3</span>
             </div>
             <div class="routine-date-nav">
               <button id="prevRoutineDateBtn" class="btn btn-icon-sm" title="이전 날짜" aria-label="이전 날짜">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               </button>
               <span id="routineDateLabel" class="routine-date-label">오늘</span>
               <button id="nextRoutineDateBtn" class="btn btn-icon-sm" title="다음 날짜" aria-label="다음 날짜">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
             </div>
           </div>
@@ -101,13 +97,10 @@
       <section class="card memo-section">
         <div class="section-header">
           <div>
-            <h2 class="section-title">
-              <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              가족 메모 보드
-            </h2>
+            <h2 class="section-title">가족 메모 보드</h2>
             <p class="section-desc">서로에게 남기는 공지사항과 메모</p>
           </div>
-          <button id="addMemoBtn" class="btn btn-sm btn-primary">+ 메모 작성</button>
+          <button id="addMemoBtn" class="btn btn-sm btn-outline">메모 작성</button>
         </div>
         <div id="memoList" class="memo-list"></div>
       </section>
@@ -120,13 +113,10 @@
         <section class="card">
           <div class="section-header">
             <div>
-              <h2 class="section-title">
-                <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                공유 문서 허브
-              </h2>
+              <h2 class="section-title">공유 문서 허브</h2>
               <p class="section-desc">공유 문서 바로 보기 및 링크 모음</p>
             </div>
-            <button id="addDocBtn" class="btn btn-sm btn-primary">+ 문서 추가</button>
+            <button id="addDocBtn" class="btn btn-sm btn-outline">문서 추가</button>
           </div>
           <div class="filter-tabs" id="docCategoryTabs">
             <button class="tab active" data-cat="all">전체</button>
@@ -141,13 +131,10 @@
         <section class="card">
           <div class="section-header">
             <div>
-              <h2 class="section-title">
-                <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-                링크 북마크 보드
-              </h2>
+              <h2 class="section-title">링크 북마크 보드</h2>
               <p class="section-desc">자주 방문하는 사이트 및 참고 링크</p>
             </div>
-            <button id="addBookmarkBtn" class="btn btn-sm btn-primary">+ 북마크 추가</button>
+            <button id="addBookmarkBtn" class="btn btn-sm btn-outline">북마크 추가</button>
           </div>
           <div id="bookmarkList" class="bookmark-grid"></div>
         </section>
@@ -158,23 +145,20 @@
         <section class="card">
           <div class="section-header">
             <div>
-              <h2 class="section-title">
-                <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                가족 캘린더 &amp; 일정
-              </h2>
-              <p class="section-desc">날짜를 클릭해 일정을 확인하거나 추가하세요</p>
+              <h2 class="section-title">가족 캘린더 &amp; 일정</h2>
+              <p class="section-desc">날짜를 선택해 일정을 확인하거나 추가하세요</p>
             </div>
-            <button id="addEventBtn" class="btn btn-sm btn-primary">+ 일정 추가</button>
+            <button id="addEventBtn" class="btn btn-sm btn-outline">일정 추가</button>
           </div>
 
           <div class="calendar-wrapper">
             <div class="calendar-nav">
               <button id="prevMonthBtn" class="btn btn-icon-sm" aria-label="이전 달">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
               </button>
               <strong id="calendarMonthLabel">2026년 12월</strong>
               <button id="nextMonthBtn" class="btn btn-icon-sm" aria-label="다음 달">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
             </div>
             <div class="calendar-weekdays">
@@ -193,7 +177,7 @@
   </main>
 
   <footer class="footer">
-    <p>윤하네 공유 보드 · 모든 변경사항은 Google Sheets에 실시간 자동 저장됩니다.</p>
+    <p>윤하네 공유 보드 · 모든 변경사항은 Google Sheets에 실시간 저장됩니다</p>
   </footer>
 
   <!-- 문서 미리보기 모달 -->
@@ -202,8 +186,13 @@
       <div class="modal-header">
         <h3 id="previewTitle">문서 미리보기</h3>
         <div class="modal-header-actions">
-          <a id="previewExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">새 탭에서 열기 ↗</a>
-          <button class="btn btn-icon-sm close-modal" data-target="previewModal" aria-label="닫기">✕</button>
+          <a id="previewExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">
+            <span>새 탭에서 열기</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+          <button class="btn btn-icon-sm close-modal" data-target="previewModal" aria-label="닫기">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
       </div>
       <div id="previewBody" class="preview-body">
@@ -217,7 +206,9 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3 id="formModalTitle">추가하기</h3>
-        <button class="btn btn-icon-sm close-modal" data-target="formModal" aria-label="닫기">✕</button>
+        <button class="btn btn-icon-sm close-modal" data-target="formModal" aria-label="닫기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <form id="dynamicForm" class="modal-form"></form>
     </div>
@@ -228,7 +219,9 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>대시보드 설정</h3>
-        <button class="btn btn-icon-sm close-modal" data-target="settingsModal" aria-label="닫기">✕</button>
+        <button class="btn btn-icon-sm close-modal" data-target="settingsModal" aria-label="닫기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <form id="settingsForm" class="modal-form">
         <div class="form-group checkbox-row">
