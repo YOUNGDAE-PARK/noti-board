@@ -11,3 +11,6 @@ Thumbs.db
 
 # Cloudflare / Wrangler
 .wrangler/
+
+# Hallmark local cache & screenshots
+.hallmark/
