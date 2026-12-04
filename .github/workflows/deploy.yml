@@ -18,10 +18,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare static site directory
+        run: |
+          mkdir -p /tmp/site-dist
+          rsync -av \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.gitignore' \
+            --exclude='.cfignore' \
+            --exclude='.wrangler/' \
+            --exclude='node_modules/' \
+            --exclude='package.json' \
+            --exclude='package-lock.json' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='*.env' \
+            --exclude='README.md' \
+            ./ /tmp/site-dist/
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=yunha-noti-board --branch=main
+          command: pages deploy /tmp/site-dist --project-name=yunha-noti-board --branch=main
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
