@@ -1,0 +1,13 @@
+# Environment variables & secrets
+.env
+.env.*
+*.env
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Cloudflare / Wrangler
+.wrangler/
