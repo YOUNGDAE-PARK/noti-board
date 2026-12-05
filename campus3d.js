@@ -251,11 +251,10 @@ const HAKBONG_FLOORS = {
     label: '기준층 내부 (6인실·독서실)',
     y: 2.4,
     rooms: [
-      { name: '남학생 숙실 (6인실 × 다수)', type: 'class', furn: 'dorm', x: -7, z: -3.5, w: 8.5, d: 7.5 },
-      { name: '남학생 숙실 (6인실)', type: 'class', furn: 'dorm', x: -7, z: 4.5, w: 8.5, d: 7.5 },
-      { name: '독서실 (3실 중 1실)', type: 'amenity', furn: 'library', x: 7, z: -3.5, w: 8.5, d: 7.5 },
-      { name: '휴게실·미술실', type: 'amenity', furn: 'cafeteria', x: 7, z: 4.5, w: 8.5, d: 7.5 },
-      { name: '중앙 계단·샤워실(8)·관리실', type: 'service', x: 0, z: 0, w: 4.5, d: 10 },
+      { name: '남학생 숙실 (북동 6인실)', type: 'class', furn: 'dorm', x: 0, z: -7, w: 13.5, d: 7.5 },
+      { name: '남학생 숙실 (남동 6인실)', type: 'class', furn: 'dorm', x: -3.5, z: 7, w: 7.5, d: 7.5 },
+      { name: '독서실 (3실 중 1실)', type: 'amenity', furn: 'library', x: 4.5, z: 7, w: 6.5, d: 7.5 },
+      { name: '중앙 계단·샤워실(8)·관리실', type: 'service', x: -1, z: 0, w: 10, d: 4.2 },
     ],
   },
 };
@@ -657,10 +656,19 @@ function buildEnvironment() {
   parkLbl.position.set(3, 2.4, 33.5);
   scene.add(parkLbl);
 
-  for (let px = 24; px <= 54; px += 2.8) {
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3.4), stripeMat);
+  // 우정학사·텃밭 동측 세로 주차장 구획선 (실제 항공사진 반영)
+  for (let pz = -34; pz <= -10; pz += 3.0) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.14), stripeMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(px, 5.06, -44.2);
+    line.position.set(57, 5.06, pz);
+    scene.add(line);
+  }
+
+  // 정보기술문화센터 남측 중앙도로변 주차 구획선
+  for (let px = -14; px <= 24; px += 2.8) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3.2), stripeMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(px, 5.06, -4.8);
     scene.add(line);
   }
 
@@ -814,7 +822,7 @@ function buildEnvironment() {
 
   const track = new THREE.Mesh(
     new THREE.BoxGeometry(56, 0.22, 32),
-    new THREE.MeshStandardMaterial({ color: 0x3b6e4c, roughness: 0.9 })
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85 }) // 실제 항공사진 파란색 우레탄 테두리
   );
   track.position.y = 5.02;
   track.receiveShadow = true;
@@ -829,14 +837,23 @@ function buildEnvironment() {
     fieldGroup.add(step);
   }
 
-  // 인조잔디구장 ~ 스마트팜 사이 동측 다목적 콘크리트 마당/데크 (X: 30 ~ 41, 빈 구덩이 없이 평탄)
+  // 인조잔디구장 ~ 스마트팜 사이 동측 다목적 마당/데크 (X: 30 ~ 41, 모래·코트 2면)
   const eastApronBase = new THREE.Mesh(
     new THREE.BoxGeometry(11, 5.0, 32),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 })
+    new THREE.MeshStandardMaterial({ color: 0xc2b29b, roughness: 0.92 })
   );
   eastApronBase.position.set(33.5, 2.5, 0);
   eastApronBase.receiveShadow = true;
   fieldGroup.add(eastApronBase);
+
+  [-6.5, 6.5].forEach((cz) => {
+    const cLine = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(8.5, 0.05, 10)),
+      new THREE.LineBasicMaterial({ color: 0xffffff })
+    );
+    cLine.position.set(33.5, 5.03, cz);
+    fieldGroup.add(cLine);
+  });
 
   // 운동장 서측·남측·동측 파란색 안전 펜스 (실제 홈페이지 전경 반영)
   const fenceMat = new THREE.MeshStandardMaterial({
@@ -1227,14 +1244,20 @@ function buildMainBuilding() {
   logoPlane.renderOrder = 2;
   ext.add(logoPlane);
 
-  // 정문 앞 적갈색 보도블록 안마당 테라스 광장
+  // 정문 앞 적갈색 보도블록 안마당 테라스 광장 + 바닥 '@' 모자이크 로고 (항공사진 반영)
   const terrace = new THREE.Mesh(
     new THREE.BoxGeometry(13, 0.7, 11),
     new THREE.MeshStandardMaterial({ color: 0xb55d4c, roughness: 0.88 })
   );
   terrace.position.set(8.5, 0.35, 9.5);
   terrace.receiveShadow = true;
-  ext.add(terrace);
+  const courtyardLogo = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.2, 5.2),
+    new THREE.MeshBasicMaterial({ map: sharedDimigoLogoTex, transparent: true, opacity: 0.75 })
+  );
+  courtyardLogo.rotation.x = -Math.PI / 2;
+  courtyardLogo.position.set(8.8, 0.72, 9.8);
+  ext.add(terrace, courtyardLogo);
 
   // 본관 정면(안마당 방향) 2~3층 대형 통유리 커튼월 (실제 홈페이지 사진 반영)
   const curtainMat = new THREE.MeshPhysicalMaterial({
@@ -1453,60 +1476,78 @@ function buildITCenter() {
 }
 
 function buildDormsAndSmartFarm() {
-  // 1. 학봉관 (남학생 생활관) - 오르막길 서쪽 경사면(y=2.2), 좌우 2동 + 중앙 계단실 + 박공 지붕
+  // 1. 학봉관 (남학생 생활관) - 오르막길 서쪽 경사면(y=2.2), 남북 2동(z=-7, +7) + 동측(+X)을 향한 중앙 계단탑·시계 + 서측 반원 발코니
   const hakbong = new THREE.Group();
   hakbong.position.set(-46, 2.2, 14);
   const hBrick = new THREE.MeshStandardMaterial({ map: sharedHakbongBrickTex, roughness: 0.82 });
-  const hBrown = new THREE.MeshStandardMaterial({ color: 0x4a3228, roughness: 0.75 }); // 중앙 계단탑 짙은 갈색
+  const hBrown = new THREE.MeshStandardMaterial({ color: 0x4a3228, roughness: 0.75 });
   const hTrim = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.7 });
   const hWin = makeWindowMat(0x1e3a5f);
 
-  const hWingL = new THREE.Mesh(new THREE.BoxGeometry(9.5, 14.5, 16), hBrick);
-  hWingL.position.set(-7, 7.25, 0);
-  hWingL.castShadow = hWingL.receiveShadow = true;
-  hWingL.userData = { focusKey: 'hakbong' };
+  const hWingN = new THREE.Mesh(new THREE.BoxGeometry(16, 14.5, 9.5), hBrick);
+  hWingN.position.set(0, 7.25, -7);
+  hWingN.castShadow = hWingN.receiveShadow = true;
+  hWingN.userData = { focusKey: 'hakbong' };
 
-  const hWingR = new THREE.Mesh(new THREE.BoxGeometry(9.5, 14.5, 16), hBrick);
-  hWingR.position.set(7, 7.25, 0);
-  hWingR.castShadow = hWingR.receiveShadow = true;
-  hWingR.userData = { focusKey: 'hakbong' };
+  const hWingS = new THREE.Mesh(new THREE.BoxGeometry(16, 14.5, 9.5), hBrick);
+  hWingS.position.set(0, 7.25, 7);
+  hWingS.castShadow = hWingS.receiveShadow = true;
+  hWingS.userData = { focusKey: 'hakbong' };
 
-  const hCore = new THREE.Mesh(new THREE.BoxGeometry(5.2, 15.6, 11), hBrown);
-  hCore.position.set(0, 7.8, -1.0);
+  const hCore = new THREE.Mesh(new THREE.BoxGeometry(12, 15.6, 5.2), hBrown);
+  hCore.position.set(-1.5, 7.8, 0);
   hCore.castShadow = hCore.receiveShadow = true;
   hCore.userData = { focusKey: 'hakbong' };
 
-  // 중앙 계단탑 수직 유리창 + 시계
-  const hCoreGlass = new THREE.Mesh(new THREE.BoxGeometry(2.2, 11.5, 11.2), makeWindowMat(0x1f6f78));
-  hCoreGlass.position.set(0, 7.5, -1.0);
+  // 동측(오르막길 방향) 중앙 계단탑 수직 유리창 + 시계
+  const hCoreGlass = new THREE.Mesh(new THREE.BoxGeometry(12.2, 11.5, 2.2), makeWindowMat(0x1f6f78));
+  hCoreGlass.position.set(-1.5, 7.5, 0);
   const hClock = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.3, 16), hTrim);
-  hClock.rotation.x = Math.PI / 2;
-  hClock.position.set(0, 14.2, 4.6);
-  hakbong.add(hCoreGlass, hClock);
+  hClock.rotation.z = Math.PI / 2;
+  hClock.position.set(4.6, 14.2, 0);
 
-  clickableTargets.push(hWingL, hWingR, hCore);
+  // 남측 날개 서단(-X) 반원형 발코니 타워 (멀리서 찍은 사진 좌측 반영)
+  const hBalconyTower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 13.5, 16), hTrim);
+  hBalconyTower.position.set(-8.2, 6.75, 7);
+  hakbong.add(hCoreGlass, hClock, hBalconyTower);
+
+  clickableTargets.push(hWingN, hWingS, hCore);
 
   [2.4, 5.4, 8.4, 11.4].forEach((wy) => {
-    const b1 = new THREE.Mesh(new THREE.BoxGeometry(8, 1.15, 16.2), hWin);
-    b1.position.set(-7, wy, 0);
-    const b2 = new THREE.Mesh(new THREE.BoxGeometry(8, 1.15, 16.2), hWin);
-    b2.position.set(7, wy, 0);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.15, 8), hWin);
+    b1.position.set(0, wy, -7);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.15, 8), hWin);
+    b2.position.set(0, wy, 7);
     hakbong.add(b1, b2);
   });
 
-  [-7, 7].forEach((rx) => {
-    const roof = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 16.6, 3), hTrim);
-    roof.rotation.x = Math.PI / 2;
-    roof.scale.set(1.05, 1, 0.55);
-    roof.position.set(rx, 16.0, 0);
+  // 양 날개 완만한 삼각형 박공 지붕 (평범한 삼각 지붕)
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-5.15, 0);
+  gableShape.lineTo(5.15, 0);
+  gableShape.lineTo(0, 1.85);
+  gableShape.closePath();
+  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 16.6, bevelEnabled: false });
+  gableGeo.rotateY(Math.PI / 2);
+  gableGeo.translate(-8.3, 14.5, 0);
+
+  [-7, 7].forEach((rz) => {
+    const roof = new THREE.Mesh(gableGeo, hBrown);
+    roof.position.set(0, 0, rz);
     roof.castShadow = true;
     hakbong.add(roof);
   });
 
+  // 중앙 코어 상단 완만한 박공 지붕
+  const coreRoof = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.7, 5.8), hBrown);
+  coreRoof.position.set(-1.5, 15.9, 0);
+  coreRoof.castShadow = true;
+  hakbong.add(coreRoof);
+
   const hLbl = createLabelSprite('학봉관 (남 생활관 · 96실)', 'rgba(127,29,29,0.9)', '#fef2f2', 1);
   hLbl.position.set(0, 20.5, 0);
   const hExt = new THREE.Group();
-  hExt.add(hWingL, hWingR, hCore, hLbl);
+  hExt.add(hWingN, hWingS, hCore, hLbl);
   hakbong.children.filter((c) => c !== hExt).forEach((c) => hExt.add(c));
   hakbong.add(hExt);
   floorSystem.hakbong = { group: hakbong, exterior: hExt, floorGroups: {}, activeFloor: 'EXT' };
