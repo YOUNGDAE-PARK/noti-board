@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -279,7 +280,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec5e8);
 scene.fog = new THREE.Fog(0x9ec5e8, 145, 360);
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 600);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1200);
 camera.position.set(...BUILDING_INFO.overview.camPos);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -291,11 +292,80 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 container.appendChild(renderer.domElement);
 
-// PMREM 환경 반사광 (유리·금속·건축 재질 입체감 향상)
+// 물리 대기 산란 Sky 돔 + 노을 전용 반사 환경맵 생성
+const sky = new Sky();
+sky.scale.setScalar(900);
+scene.add(sky);
+
+function updateSkyShader(elevationDeg, azimuthDeg, turbidity, rayleigh, mieCoeff, mieG) {
+  const u = sky.material.uniforms;
+  u.turbidity.value = turbidity;
+  u.rayleigh.value = rayleigh;
+  u.mieCoefficient.value = mieCoeff;
+  u.mieDirectionalG.value = mieG;
+  const phi = THREE.MathUtils.degToRad(90 - elevationDeg);
+  const theta = THREE.MathUtils.degToRad(azimuthDeg);
+  const sunVec = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+  u.sunPosition.value.copy(sunVec);
+  return sunVec;
+}
+
+function createSunsetEnvTexture(pmrem) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#1e1b4b');
+  g.addColorStop(0.28, '#581c87');
+  g.addColorStop(0.46, '#be185d');
+  g.addColorStop(0.54, '#f97316');
+  g.addColorStop(0.62, '#fbbf24');
+  g.addColorStop(0.66, '#3b1d14');
+  g.addColorStop(1.0, '#1c1917');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 256);
+
+  const eqTex = new THREE.CanvasTexture(c);
+  eqTex.colorSpace = THREE.SRGBColorSpace;
+  eqTex.mapping = THREE.EquirectangularReflectionMapping;
+  const rt = pmrem.fromEquirectangular(eqTex);
+  eqTex.dispose();
+  return rt.texture;
+}
+
+// PMREM 환경 반사광 (주간 / 노을 골든아워 / 야자 블루아워 환경맵)
+function createTwilightEnvTexture(pmrem) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#0b1026');
+  g.addColorStop(0.32, '#1e1b4b');
+  g.addColorStop(0.50, '#3b1f47');
+  g.addColorStop(0.58, '#7c2d12');
+  g.addColorStop(0.64, '#1e1b2e');
+  g.addColorStop(1.0, '#0f172a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 256);
+
+  const eqTex = new THREE.CanvasTexture(c);
+  eqTex.colorSpace = THREE.SRGBColorSpace;
+  eqTex.mapping = THREE.EquirectangularReflectionMapping;
+  const rt = pmrem.fromEquirectangular(eqTex);
+  eqTex.dispose();
+  return rt.texture;
+}
+
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
-const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environment = envTexture;
-scene.environmentIntensity = 0.45;
+pmremGenerator.compileEquirectangularShader();
+const dayEnvTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+const sunsetEnvTexture = createSunsetEnvTexture(pmremGenerator);
+const nightEnvTexture = createTwilightEnvTexture(pmremGenerator);
+updateSkyShader(48, 145, 2.4, 1.15, 0.004, 0.8);
+scene.environment = dayEnvTexture;
+scene.environmentIntensity = 0.4;
 
 // Post-Processing (MSAA RenderTarget + UnrealBloom + OutputPass)
 const composer = new EffectComposer(
@@ -334,13 +404,29 @@ sunLight.position.set(55, 85, 50);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 250;
+sunLight.shadow.camera.far = 260;
 sunLight.shadow.camera.left = -95;
 sunLight.shadow.camera.right = 95;
 sunLight.shadow.camera.top = 95;
 sunLight.shadow.camera.bottom = -95;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
+
+// 노을·야간 전용 캠퍼스 가로등/광장 포인트 라이트 (본관 대계단, 정보기술문화센터 앞, 정문 오르막길, 학봉관 앞)
+const campusWarmLights = new THREE.Group();
+campusWarmLights.visible = false;
+[
+  [-34, 11.5, -11, 220, 34], // 본관 안마당 & 대계단
+  [-8, 10.5, -6, 180, 30],   // 정보기술문화센터 정문 앞
+  [-28, 7.5, 18, 160, 30],   // 정문 오르막길 가로등
+  [-28, 6.0, 34, 150, 26],   // 정문 문주 조명
+  [44, 10.5, -18, 140, 26],  // 우정학사·텃밭 산책로
+].forEach(([lx, ly, lz, candela, dist]) => {
+  const pl = new THREE.PointLight(0xff9e44, candela, dist, 2);
+  pl.position.set(lx, ly, lz);
+  campusWarmLights.add(pl);
+});
+scene.add(campusWarmLights);
 
 // ============================================================================
 // 3. 공용 유틸 (텍스트 스프라이트 라벨, 텍스처 생성)
@@ -2097,45 +2183,75 @@ document.querySelectorAll('[data-time]').forEach((btn) => {
     const mode = btn.dataset.time;
 
     if (mode === 'day') {
-      scene.background.setHex(0x9ec5e8);
+      sky.visible = true;
+      updateSkyShader(48, 145, 2.4, 1.15, 0.004, 0.8);
+      scene.background = new THREE.Color(0x9ec5e8);
       scene.fog.color.setHex(0x9ec5e8);
+      scene.fog.near = 155;
+      scene.fog.far = 400;
+      scene.environment = dayEnvTexture;
+      scene.environmentIntensity = 0.4;
+      renderer.toneMappingExposure = 1.0;
       sunLight.color.setHex(0xfffbeb);
       sunLight.intensity = 1.65;
       sunLight.position.set(55, 85, 50);
+      hemiLight.color.setHex(0xeef6ff);
+      hemiLight.groundColor.setHex(0x4b5563);
       hemiLight.intensity = 0.75;
-      scene.environmentIntensity = 0.4;
+      campusWarmLights.visible = false;
       bloomPass.enabled = false;
       windowMaterials.forEach((m) => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; });
     } else if (mode === 'sunset') {
-      scene.background.setHex(0xfb923c);
-      scene.fog.color.setHex(0xfb923c);
-      sunLight.color.setHex(0xfdba74);
-      sunLight.intensity = 1.35;
-      sunLight.position.set(-70, 26, 40);
-      hemiLight.intensity = 0.65;
-      scene.environmentIntensity = 0.28;
+      // 물리 대기 산란 석양 하늘 + 골든아워 장그림자 + 보랏빛 황혼 그림자 대비 + 유리 커튼월 노을 반사 + 캠퍼스 가로등 점등
+      sky.visible = true;
+      updateSkyShader(2.4, -68, 10.5, 3.3, 0.012, 0.88);
+      scene.background = new THREE.Color(0x3b1f47);
+      scene.fog.color.setHex(0x7c4559);
+      scene.fog.near = 165;
+      scene.fog.far = 440;
+      scene.environment = sunsetEnvTexture;
+      scene.environmentIntensity = 0.68;
+      renderer.toneMappingExposure = 1.08;
+      sunLight.color.setHex(0xff7a2f);
+      sunLight.intensity = 2.85;
+      sunLight.position.set(-88, 19, 32);
+      hemiLight.color.setHex(0x9f7aea);       // 황혼 보랏빛 천공광(차가운 그늘 대비)
+      hemiLight.groundColor.setHex(0x451a03); // 따뜻한 지면 반사광
+      hemiLight.intensity = 0.72;
+      campusWarmLights.visible = true;
       bloomPass.enabled = true;
-      bloomPass.strength = 0.15;
-      bloomPass.threshold = 0.9;
+      bloomPass.strength = 0.24;
+      bloomPass.radius = 0.42;
+      bloomPass.threshold = 0.82;
       windowMaterials.forEach((m) => {
-        m.emissive.setHex(0xffb74d);
-        m.emissiveIntensity = m.userData.isCurtain ? 0.14 : 0.25;
+        m.emissive.setHex(0xffb35c);
+        m.emissiveIntensity = m.userData.isCurtain ? 0.36 : 0.92;
       });
     } else {
-      scene.background.setHex(0x0b1120);
-      scene.fog.color.setHex(0x0b1120);
-      sunLight.color.setHex(0x64748b);
-      sunLight.intensity = 0.28;
-      sunLight.position.set(-40, 60, -30);
-      hemiLight.intensity = 0.22;
-      scene.environmentIntensity = 0.08;
+      // 야자 모드: 노을 모드보다 살짝 더 어두운 블루아워/초저녁 여명 + 선명한 형광등 창문 불빛
+      sky.visible = true;
+      updateSkyShader(-1.2, -68, 9.0, 2.8, 0.01, 0.85);
+      scene.background = new THREE.Color(0x181633);
+      scene.fog.color.setHex(0x2d2442);
+      scene.fog.near = 160;
+      scene.fog.far = 430;
+      scene.environment = nightEnvTexture;
+      scene.environmentIntensity = 0.34;
+      renderer.toneMappingExposure = 0.96;
+      sunLight.color.setHex(0x818cf8);
+      sunLight.intensity = 0.85;
+      sunLight.position.set(-88, 16, 32);
+      hemiLight.color.setHex(0x6366f1);
+      hemiLight.groundColor.setHex(0x1e1b2e);
+      hemiLight.intensity = 0.48;
+      campusWarmLights.visible = true;
       bloomPass.enabled = true;
-      bloomPass.strength = 0.34;
-      bloomPass.radius = 0.32;
-      bloomPass.threshold = 0.85;
+      bloomPass.strength = 0.32;
+      bloomPass.radius = 0.34;
+      bloomPass.threshold = 0.84;
       windowMaterials.forEach((m) => {
         m.emissive.setHex(0xe0f2fe);
-        m.emissiveIntensity = m.userData.isCurtain ? 0.85 : 1.75;
+        m.emissiveIntensity = m.userData.isCurtain ? 0.9 : 1.85;
       });
     }
   });
