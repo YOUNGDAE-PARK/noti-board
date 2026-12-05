@@ -1,0 +1,47 @@
+# 윤하네 공유 보드 (`noti-board`)
+
+가족이 D-Day, 데일리 루틴, 가족 메모, 공유 문서, 북마크, 일정을 한곳에서 확인하고 관리하는 웹 대시보드입니다.
+
+- **배포 URL**: https://yunha-noti-board.pages.dev
+
+## 주요 기능
+
+- **주요 D-Day**: 직접 등록한 D-Day와 90일 이내의 캘린더 일정을 자동으로 모아 카운트다운 표시
+- **데일리 루틴**: 날짜별 루틴 체크, 완료율 진행 바, 대시보드 설정에서 루틴 항목 편집
+- **가족 메모 보드**: 작성자·날짜·컬러 마커로 구분되는 가족 공지 및 메모 작성·수정·삭제
+- **공유 문서 허브**: 카테고리별(`디미고/입시`, `가족/생활`, `기타`) 필터링 및 로컬 Markdown/외부 문서 미리보기 모달
+- **링크 북마크 보드**: 자주 방문하는 사이트 및 참고 링크 관리
+- **가족 캘린더 & 일정**: 월간 달력 탐색 및 날짜별 일정 추가·수정·삭제
+- **통합 검색 및 PIN 잠금**: D-Day·문서·북마크·일정·메모 실시간 검색 및 가족 비밀번호(PIN) 잠금 지원
+- **Google Sheets 동기화**: `localStorage` 저장 및 Google Apps Script 웹 앱 URL을 통한 실시간 동기화
+
+## 파일 구조
+
+```text
+.
+├── index.html                    # 대시보드 마크업 및 모달 구조
+├── app.js                        # 상태 관리, 렌더링, Google Sheets 동기화
+├── tokens.css                    # Hallmark Ink 테마 디자인 토큰
+├── base.css                      # 기본 리셋 및 타이포그래피·접근성 규칙
+├── styles.css                    # 대시보드 레이아웃 및 컴포넌트 스타일
+├── docs/
+│   └── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서
+├── .cfignore                     # Cloudflare Pages 배포 제외 목록
+└── .github/workflows/deploy.yml  # main 브랜치 push 시 Cloudflare Pages 자동 배포
+```
+
+## 로컬 실행
+
+정적 웹 앱이므로 로컬 정적 서버로 바로 실행할 수 있습니다.
+
+```bash
+npx serve .
+```
+
+## 배포
+
+`main` 브랜치에 push하면 [deploy.yml](.github/workflows/deploy.yml) 워크플로가 실행되어 정적 파일만 추출한 뒤 Cloudflare Pages(`yunha-noti-board`)에 자동 배포합니다.
+
+### 필요한 GitHub Actions Secrets
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
