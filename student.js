@@ -4,6 +4,7 @@ const GRADE_TIE_PALETTES = {
   1: { base: '#be185d', stripe1: '#f472b6', stripe2: '#fdf2f8' }, // 1학년: 디미고 마젠타 계열
   2: { base: '#1d4ed8', stripe1: '#60a5fa', stripe2: '#eff6ff' }, // 2학년: 블루 계열
   3: { base: '#15803d', stripe1: '#4ade80', stripe2: '#f0fdf4' }, // 3학년: 그린 계열
+  4: { base: '#b45309', stripe1: '#fbbf24', stripe2: '#fef9c3' }, // 마스터: 황금 스트라이프
 };
 
 /**
@@ -661,9 +662,36 @@ export function createSchoolgirl({ grade = 1 } = {}) {
   const bagPocket = new THREE.Mesh(pocketGeo, bagPocketMat);
   bagPocket.position.set(0, 0.150, -0.214);
 
-  // 귀여운 마젠타 인형 키링 장식
-  const charmBody = new THREE.Mesh(new THREE.SphereGeometry(0.020, 12, 10), ribbonMat);
-  charmBody.position.set(0.065, 0.185, -0.232);
+  // 가방 키링 장착 슬롯 (pink 기본 / atNeon / trophy 교체 가능)
+  const bagCharmSlots = {};
+  const charmAnchor = new THREE.Group();
+  charmAnchor.position.set(0.065, 0.185, -0.232);
+
+  const pinkCharm = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10), ribbonMat);
+  bagCharmSlots.pink = pinkCharm;
+
+  const neonAtGroup = new THREE.Group();
+  const neonMat = new THREE.MeshStandardMaterial({
+    color: 0xf472b6,
+    emissive: 0xdb2777,
+    emissiveIntensity: 0.9,
+    roughness: 0.25,
+  });
+  const atOuter = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 8, 20, Math.PI * 1.75), neonMat);
+  const atInner = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.004, 8, 16), neonMat);
+  neonAtGroup.add(atOuter, atInner);
+  neonAtGroup.visible = false;
+  bagCharmSlots.atNeon = neonAtGroup;
+
+  const trophyCharm = new THREE.Group();
+  const cupCup = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.010, 0.028, 12), goldBuckleMat);
+  const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.008, 12), goldBuckleMat);
+  cupBase.position.y = -0.018;
+  trophyCharm.add(cupCup, cupBase);
+  trophyCharm.visible = false;
+  bagCharmSlots.trophy = trophyCharm;
+
+  charmAnchor.add(pinkCharm, neonAtGroup, trophyCharm);
 
   // 어깨 곡면을 감싸는 부드러운 튜브형 가방끈
   [-0.088, 0.088].forEach((sx) => {
@@ -680,7 +708,7 @@ export function createSchoolgirl({ grade = 1 } = {}) {
     );
     backpackGroup.add(strapTube);
   });
-  backpackGroup.add(bagMain, bagPocket, charmBody);
+  backpackGroup.add(bagMain, bagPocket, charmAnchor);
 
   torsoPivot.add(vestMesh, collarL, collarR, tieKnot, tieBlade, backpackGroup);
   bodyRig.add(torsoPivot);
@@ -935,7 +963,81 @@ export function createSchoolgirl({ grade = 1 } = {}) {
   hairClip.rotation.set(0.15, -0.55, 0.28);
   hairClip.userData.noSelfShadow = true;
 
-  headPivot.add(neck, head, hairCrown, bangsGroup, longHairPivot, hairClip);
+  // 머리 꾸미기 액세서리 장착 슬롯 (catEars / headset / crown)
+  const headItemSlots = {};
+
+  // 1) 고양이 귀 머리띠
+  const catEarsGroup = new THREE.Group();
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
+  const innerEarMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 });
+  const headBand = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.008, 8, 24, Math.PI * 1.05), bandMat);
+  headBand.position.set(0, 0.182, 0.005);
+  headBand.rotation.z = -Math.PI * 0.025;
+  catEarsGroup.add(headBand);
+  [-1, 1].forEach((side) => {
+    const earOuter = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.078, 4), bandMat);
+    earOuter.position.set(side * 0.088, 0.328, 0.018);
+    earOuter.rotation.set(0.12, side * 0.35, -side * 0.32);
+    earOuter.userData.noSelfShadow = true;
+    const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.052, 4), innerEarMat);
+    earInner.position.set(side * 0.086, 0.324, 0.028);
+    earInner.rotation.set(0.12, side * 0.35, -side * 0.32);
+    earInner.userData.noSelfShadow = true;
+    catEarsGroup.add(earOuter, earInner);
+  });
+  catEarsGroup.visible = false;
+  headItemSlots.catEars = catEarsGroup;
+
+  // 2) 해킹방어 사이버 네온 헤드셋
+  const headsetGroup = new THREE.Group();
+  const cyberMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
+  });
+  const hsBand = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.012, 8, 24, Math.PI * 1.08), bagPocketMat);
+  hsBand.position.set(0, 0.182, 0.0);
+  hsBand.rotation.z = -Math.PI * 0.04;
+  headsetGroup.add(hsBand);
+  [-1, 1].forEach((side) => {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.026, 16), bagPocketMat);
+    cup.rotation.z = Math.PI / 2;
+    cup.position.set(side * 0.146, 0.168, 0.002);
+    cup.userData.noSelfShadow = true;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.005, 8, 16), cyberMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(side * 0.160, 0.168, 0.002);
+    ring.userData.noSelfShadow = true;
+    headsetGroup.add(cup, ring);
+  });
+  const micBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.095, 8), bagPocketMat);
+  micBoom.position.set(-0.125, 0.132, 0.055);
+  micBoom.rotation.set(1.15, 0.35, 0.2);
+  headsetGroup.add(micBoom);
+  headsetGroup.visible = false;
+  headItemSlots.headset = headsetGroup;
+
+  // 3) 디미고 마스터 미니 왕관
+  const crownGroup = new THREE.Group();
+  const crownRing = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.038, 12), goldBuckleMat);
+  crownRing.position.set(0, 0.338, 0.012);
+  crownRing.userData.noSelfShadow = true;
+  crownGroup.add(crownRing);
+  for (let p = 0; p < 5; p++) {
+    const ang = (p / 5) * Math.PI * 2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.032, 6), goldBuckleMat);
+    spike.position.set(Math.sin(ang) * 0.050, 0.368, 0.012 + Math.cos(ang) * 0.050);
+    spike.userData.noSelfShadow = true;
+    crownGroup.add(spike);
+  }
+  const crownGem = new THREE.Mesh(new THREE.SphereGeometry(0.010, 8, 8), ribbonMat);
+  crownGem.position.set(0, 0.340, 0.064);
+  crownGroup.add(crownGem);
+  crownGroup.visible = false;
+  headItemSlots.crown = crownGroup;
+
+  headPivot.add(neck, head, hairCrown, bangsGroup, longHairPivot, hairClip, catEarsGroup, headsetGroup, crownGroup);
   torsoPivot.add(headPivot);
 
   // 그림자 활성화 & 클릭 식별
@@ -964,10 +1066,65 @@ export function createSchoolgirl({ grade = 1 } = {}) {
     });
   }
 
-  function update(dt, moveStrength = 0, isRunning = false) {
+  function update(dt, moveStrength = 0, isRunning = false, extraState = {}) {
+    const { airborne = false, velY = 0, sitting = false } = extraState;
     const clampedStrength = THREE.MathUtils.clamp(moveStrength, 0, 1);
     const damp = Math.min(1, dt * 11);
     idleTime += dt;
+
+    // 1) 의자/침대 착석 포즈
+    if (sitting) {
+      const breath = Math.sin(idleTime * 2.0);
+      pelvisPivot.position.y = THREE.MathUtils.lerp(pelvisPivot.position.y, 0.50, damp);
+      torsoPivot.position.y = THREE.MathUtils.lerp(torsoPivot.position.y, 0.58 + breath * 0.004, damp);
+      bodyRig.position.y = THREE.MathUtils.lerp(bodyRig.position.y, 0, damp);
+
+      leftLeg.hip.rotation.x = THREE.MathUtils.lerp(leftLeg.hip.rotation.x, -1.48, damp);
+      rightLeg.hip.rotation.x = THREE.MathUtils.lerp(rightLeg.hip.rotation.x, -1.48, damp);
+      leftLeg.knee.rotation.x = THREE.MathUtils.lerp(leftLeg.knee.rotation.x, 1.48, damp);
+      rightLeg.knee.rotation.x = THREE.MathUtils.lerp(rightLeg.knee.rotation.x, 1.48, damp);
+      leftLeg.ankle.rotation.x = THREE.MathUtils.lerp(leftLeg.ankle.rotation.x, 0, damp);
+      rightLeg.ankle.rotation.x = THREE.MathUtils.lerp(rightLeg.ankle.rotation.x, 0, damp);
+
+      leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(leftArm.shoulder.rotation.x, -0.45, damp);
+      rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(rightArm.shoulder.rotation.x, -0.45, damp);
+      leftArm.shoulder.rotation.z = THREE.MathUtils.lerp(leftArm.shoulder.rotation.z, 0.08, damp);
+      rightArm.shoulder.rotation.z = THREE.MathUtils.lerp(rightArm.shoulder.rotation.z, -0.08, damp);
+      leftArm.elbow.rotation.x = THREE.MathUtils.lerp(leftArm.elbow.rotation.x, -0.65, damp);
+      rightArm.elbow.rotation.x = THREE.MathUtils.lerp(rightArm.elbow.rotation.x, -0.65, damp);
+
+      skirtPivot.rotation.x = THREE.MathUtils.lerp(skirtPivot.rotation.x, -0.45, damp);
+      torsoPivot.rotation.x = THREE.MathUtils.lerp(torsoPivot.rotation.x, -0.03, damp);
+      headPivot.rotation.z = Math.sin(idleTime * 1.1) * 0.02;
+      return;
+    }
+
+    pelvisPivot.position.y = THREE.MathUtils.lerp(pelvisPivot.position.y, 0.82, damp);
+    skirtPivot.rotation.x = THREE.MathUtils.lerp(skirtPivot.rotation.x, 0, damp);
+
+    // 2) 로블록스 스타일 체공(점프 상승/낙하) 포즈
+    if (airborne) {
+      const airDamp = Math.min(1, dt * 14);
+      const rising = velY > 0.2;
+      leftLeg.hip.rotation.x = THREE.MathUtils.lerp(leftLeg.hip.rotation.x, rising ? -0.52 : -0.22, airDamp);
+      rightLeg.hip.rotation.x = THREE.MathUtils.lerp(rightLeg.hip.rotation.x, rising ? 0.26 : -0.10, airDamp);
+      leftLeg.knee.rotation.x = THREE.MathUtils.lerp(leftLeg.knee.rotation.x, rising ? 0.85 : 0.35, airDamp);
+      rightLeg.knee.rotation.x = THREE.MathUtils.lerp(rightLeg.knee.rotation.x, rising ? 0.62 : 0.28, airDamp);
+      leftLeg.ankle.rotation.x = THREE.MathUtils.lerp(leftLeg.ankle.rotation.x, 0.22, airDamp);
+      rightLeg.ankle.rotation.x = THREE.MathUtils.lerp(rightLeg.ankle.rotation.x, 0.22, airDamp);
+
+      leftArm.shoulder.rotation.x = THREE.MathUtils.lerp(leftArm.shoulder.rotation.x, -0.35, airDamp);
+      rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(rightArm.shoulder.rotation.x, -0.35, airDamp);
+      leftArm.shoulder.rotation.z = THREE.MathUtils.lerp(leftArm.shoulder.rotation.z, 0.48, airDamp);
+      rightArm.shoulder.rotation.z = THREE.MathUtils.lerp(rightArm.shoulder.rotation.z, -0.48, airDamp);
+      leftArm.elbow.rotation.x = THREE.MathUtils.lerp(leftArm.elbow.rotation.x, -0.52, airDamp);
+      rightArm.elbow.rotation.x = THREE.MathUtils.lerp(rightArm.elbow.rotation.x, -0.52, airDamp);
+
+      torsoPivot.position.y = THREE.MathUtils.lerp(torsoPivot.position.y, 0.90, airDamp);
+      torsoPivot.rotation.x = THREE.MathUtils.lerp(torsoPivot.rotation.x, rising ? -0.05 : 0.08, airDamp);
+      longHairPivot.rotation.x = THREE.MathUtils.lerp(longHairPivot.rotation.x, rising ? 0.24 : 0.38, airDamp);
+      return;
+    }
 
     if (clampedStrength > 0.02) {
       const freq = (isRunning ? 11.2 : 7.4) * (0.48 + 0.52 * clampedStrength);
@@ -1082,11 +1239,147 @@ export function createSchoolgirl({ grade = 1 } = {}) {
     if (oldTex) oldTex.dispose();
   }
 
+  function setCustomization({ tieGrade, headItem, bagCharm } = {}) {
+    if (tieGrade !== undefined) {
+      setGrade(tieGrade);
+    }
+    if (headItem !== undefined) {
+      Object.entries(headItemSlots).forEach(([k, grp]) => {
+        grp.visible = k === headItem;
+      });
+    }
+    if (bagCharm !== undefined) {
+      Object.entries(bagCharmSlots).forEach(([k, grp]) => {
+        grp.visible = k === bagCharm;
+      });
+    }
+  }
+
   return {
     root,
     hitMeshes,
     update,
     setYaw,
     setGrade,
+    setCustomization,
+  };
+}
+
+/**
+ * 실내 각 층에 배치할 선배·선생님·휴머노이드 로봇 NPC 생성기
+ */
+export function createCampusNPC({
+  name = '디미고 선배',
+  badgeText = '💬 대화',
+  preset = 'senior', // 'senior' | 'teacher' | 'dormTeacher' | 'robot'
+  grade = 2,
+} = {}) {
+  const root = new THREE.Group();
+
+  if (preset === 'robot') {
+    // 정보기술문화센터 1층 휴머노이드실 전용 귀여운 휴머노이드 로봇
+    const whiteMetal = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.45, roughness: 0.25 });
+    const darkJoint = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+    const cyanGlow = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 1.2,
+    });
+
+    const legs = [-0.11, 0.11].map((lx) => {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.52, 8, 12), whiteMetal);
+      leg.position.set(lx, 0.36, 0);
+      leg.castShadow = true;
+      root.add(leg);
+      return leg;
+    });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.32, 10, 16), whiteMetal);
+    body.position.y = 0.92;
+    body.castShadow = true;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), cyanGlow);
+    core.position.set(0, 0.96, 0.145);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 18, 14), whiteMetal);
+    head.scale.set(1.1, 0.92, 0.95);
+    head.position.y = 1.34;
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), darkJoint);
+    visor.position.set(0, 1.34, 0.045);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), cyanGlow);
+    eyeL.position.set(-0.045, 1.35, 0.152);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.045;
+
+    const armR = new THREE.Group();
+    armR.position.set(-0.22, 1.08, 0);
+    const armRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.34, 8, 10), whiteMetal);
+    armRMesh.position.y = -0.16;
+    armR.add(armRMesh);
+
+    const armL = new THREE.Group();
+    armL.position.set(0.22, 1.08, 0);
+    const armLMesh = armRMesh.clone();
+    armL.add(armLMesh);
+
+    root.add(body, core, head, visor, eyeL, eyeR, armR, armL);
+    let t = Math.random() * 5;
+    return {
+      root,
+      update(dt, isNear = false) {
+        t += dt;
+        head.position.y = 1.34 + Math.sin(t * 2.6) * 0.015;
+        armR.rotation.z = isNear ? -2.35 + Math.sin(t * 8) * 0.25 : -0.18;
+        void legs;
+      },
+    };
+  }
+
+  // 선생님 / 사감 선생님 / 재학생 선배는 정교한 기본 캐릭터 리그 재활용 후 의상·헤어 변주
+  const baseChar = createSchoolgirl({ grade });
+  root.add(baseChar.root);
+
+  if (preset === 'teacher') {
+    baseChar.setCustomization({ tieGrade: 4, headItem: 'none', bagCharm: 'trophy' });
+    root.scale.setScalar(1.05);
+  } else if (preset === 'dormTeacher') {
+    baseChar.setCustomization({ tieGrade: 3, headItem: 'none', bagCharm: 'pink' });
+    root.scale.setScalar(1.03);
+  } else {
+    baseChar.setCustomization({ tieGrade: grade, headItem: grade === 3 ? 'headset' : 'none', bagCharm: 'atNeon' });
+  }
+
+  // NPC 머리 위 이름표 배지
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 76;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = preset === 'teacher' ? 'rgba(30, 58, 138, 0.90)' : 'rgba(15, 23, 42, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(8, 6, 304, 64, 16);
+  ctx.fill();
+  ctx.strokeStyle = preset === 'teacher' ? '#fbbf24' : '#f472b6';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 20px Pretendard, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(badgeText, 160, 30);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 22px Pretendard, sans-serif';
+  ctx.fillText(name, 160, 56);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sprite.scale.set(1.55, 0.37, 1);
+  sprite.position.set(0, 1.98, 0);
+  sprite.renderOrder = 12;
+  root.add(sprite);
+
+  return {
+    root,
+    update(dt) {
+      baseChar.update(dt, 0, false);
+    },
   };
 }

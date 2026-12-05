@@ -7,6 +7,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createSchoolgirl } from './student.js';
+import { setupOutdoorPortals, createInteriorManager } from './interiors.js';
+import { createGameplayController } from './gameplay.js';
 
 // ============================================================================
 // 1. 캠퍼스 & 평면도 데이터 (OT 자료집 건물 배치도 + 본관/정보기술문화센터 평면도)
@@ -279,7 +281,8 @@ const WOOJUNG_FLOORS = {
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9ec5e8);
-scene.fog = new THREE.Fog(0x9ec5e8, 145, 360);
+const outdoorFog = new THREE.Fog(0x9ec5e8, 145, 360);
+scene.fog = outdoorFog;
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 1200);
 camera.position.set(...BUILDING_INFO.overview.camPos);
@@ -2091,42 +2094,67 @@ buildMainBuilding();
 buildITCenter();
 buildDormsAndSmartFarm();
 
+// 야외 6대 건물 현관 포털 & 연결 보행로(학봉관 보도교 · 스마트팜 경사로) 설치
+const outdoorPortals = setupOutdoorPortals(scene, addWalkable);
+
 // 모든 정적 건물·문주·펜스의 월드 행렬 확정 후 AABB 충돌 박스 생성
 scene.updateMatrixWorld(true);
 colliderMeshes.forEach((m) => {
   colliderBoxes.push(new THREE.Box3().setFromObject(m));
 });
 
+// 야외 씬 최상위 오브젝트 스냅샷 (student 및 실내 매니저 추가 전에 캡처!)
+const outdoorSceneObjects = scene.children.slice();
+const interiorManager = createInteriorManager(scene);
+
 // ============================================================================
-// 5.5 정문 디미고 여학생 캐릭터 & 지형 추종 이동 컨트롤러
+// 5.5 정문 디미고 여학생 캐릭터 & 지형 추종 · 점프 · 실내 물리 컨트롤러
 // ============================================================================
+let activeZoneId = 'outdoor';
+let activeIndoorZone = null;
+let activeWalkables = walkableMeshes;
+let activeColliderBoxes = colliderBoxes;
+let activeColliderCircles = colliderCircles;
+let activeInteractables = outdoorPortals.interactables;
+let activeCameraBlockers = [];
+let lastReturnSpot = null;
+const savedOutdoorVisibility = new Map();
+
 const WALK = {
   speed: 3.6,
   run: 7.2,
+  jump: 7.1,
+  gravity: -19.0,
   radius: 0.38,
   maxStepUp: 0.65,
   maxDrop: 1.4,
 };
 
+let playerVelY = 0;
+let isGrounded = true;
+let isSitting = false;
+let activeCheckpoint = null;
+let lastIndoorFloorLabel = '';
+
 const downRay = new THREE.Raycaster();
 const rayOrigin = new THREE.Vector3();
 const DOWN_DIR = new THREE.Vector3(0, -1, 0);
 
-function groundAt(x, z, fromY = null) {
+function groundAt(x, z, fromY = null, customFar = null) {
   if (typeof fromY === 'number') {
     rayOrigin.set(x, fromY + 1.5, z);
-    downRay.far = 5.0;
+    downRay.far = customFar ?? 5.0;
   } else {
     rayOrigin.set(x, 30, z);
-    downRay.far = 40.0;
+    downRay.far = customFar ?? 40.0;
   }
   downRay.set(rayOrigin, DOWN_DIR);
-  const hits = downRay.intersectObjects(walkableMeshes, false);
+  const hits = downRay.intersectObjects(activeWalkables, false);
   return hits.length > 0 ? hits[0].point.y : null;
 }
 
 function blocked(x, z, y) {
-  for (const b of colliderBoxes) {
+  for (const b of activeColliderBoxes) {
     if (
       x > b.min.x - WALK.radius &&
       x < b.max.x + WALK.radius &&
@@ -2138,7 +2166,10 @@ function blocked(x, z, y) {
       return true;
     }
   }
-  for (const c of colliderCircles) {
+  for (const c of activeColliderCircles) {
+    if (c.minY !== undefined && (y + 1.4 <= c.minY || y >= c.maxY)) {
+      continue;
+    }
     if (Math.hypot(x - c.x, z - c.z) < c.r + WALK.radius) {
       return true;
     }
@@ -2154,12 +2185,45 @@ function canStandAt(nx, nz, curY) {
   return gy;
 }
 
+function tryAirMove(pos, dx, dz) {
+  if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return false;
+  if (!blocked(pos.x + dx, pos.z + dz, pos.y)) {
+    pos.x += dx;
+    pos.z += dz;
+    return true;
+  }
+  let moved = false;
+  if (Math.abs(dx) > 1e-6 && !blocked(pos.x + dx, pos.z, pos.y)) {
+    pos.x += dx;
+    moved = true;
+  }
+  if (Math.abs(dz) > 1e-6 && !blocked(pos.x, pos.z + dz, pos.y)) {
+    pos.z += dz;
+    moved = true;
+  }
+  return moved;
+}
+
+function canStepOffIndoors(nx, nz, curY) {
+  if (!activeIndoorZone) return false;
+  if (blocked(nx, nz, curY)) return false;
+  const deeperGround = groundAt(nx, nz, curY, 16.0);
+  return deeperGround !== null && curY - deeperGround > WALK.maxDrop;
+}
+
 function tryMove(pos, dx, dz) {
   if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return false;
 
   const bothY = canStandAt(pos.x + dx, pos.z + dz, pos.y);
   if (bothY !== null) {
     pos.set(pos.x + dx, bothY, pos.z + dz);
+    return true;
+  }
+  if (canStepOffIndoors(pos.x + dx, pos.z + dz, pos.y)) {
+    pos.x += dx;
+    pos.z += dz;
+    isGrounded = false;
+    playerVelY = 0;
     return true;
   }
 
@@ -2169,12 +2233,22 @@ function tryMove(pos, dx, dz) {
     if (gx !== null) {
       pos.set(pos.x + dx, gx, pos.z);
       moved = true;
+    } else if (canStepOffIndoors(pos.x + dx, pos.z, pos.y)) {
+      pos.x += dx;
+      isGrounded = false;
+      playerVelY = 0;
+      moved = true;
     }
   }
   if (Math.abs(dz) > 1e-6) {
     const gz = canStandAt(pos.x, pos.z + dz, pos.y);
     if (gz !== null) {
       pos.set(pos.x, gz, pos.z + dz);
+      moved = true;
+    } else if (canStepOffIndoors(pos.x, pos.z + dz, pos.y)) {
+      pos.z += dz;
+      isGrounded = false;
+      playerVelY = 0;
       moved = true;
     }
   }
@@ -2193,27 +2267,32 @@ scene.add(student.root);
 clickableTargets.push(...student.hitMeshes);
 
 // ============================================================================
-// 6. 카메라 애니메이션, 층별 단면 전환, 캐릭터 조작 모드, 주간/야간 조명 전환
+// 6. 카메라 애니메이션, 층별 단면 전환, 캐릭터 조작 모드, 실내/게임 전환, 조명 전환
 // ============================================================================
 let camAnim = null;
 let charMode = false;
+let currentTimeMode = 'day';
 
 const keyState = new Set();
 const joyState = { active: false, pointerId: null, x: 0, y: 0 };
 let runLocked = false;
 let runHeld = false;
+let shiftPressed = false;
 let runDownTime = 0;
 
 const charModeBtn = document.getElementById('charModeBtn');
 const joystickEl = document.getElementById('joystick');
 const joystickKnobEl = document.getElementById('joystickKnob');
 const runBtnEl = document.getElementById('runBtn');
+const jumpBtnEl = document.getElementById('jumpBtn');
 const hudBottomHintEl = document.getElementById('hudBottomHint');
+const screenFadeEl = document.getElementById('screenFade');
+const enterBuildingQuickBtnEl = document.getElementById('enterBuildingQuickBtn');
 
 const DEFAULT_HINT_TEXT =
   '마우스 좌클릭 드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동 · 건물/캐릭터 클릭 또는 C키: 상세·조작';
 const CHAR_HINT_TEXT =
-  'WASD / 방향키: 이동 · Shift: 달리기 · 마우스 드래그: 시점 회전 · 휠: 줌 · C / ESC: 캐릭터 모드 종료';
+  'WASD / 방향키: 이동 · Space: 점프 · Shift: 달리기 · E: 출입/상호작용 · 마우스 드래그: 시점 · C: 종료';
 
 function clearCharacterInputs() {
   keyState.clear();
@@ -2222,11 +2301,194 @@ function clearCharacterInputs() {
   joyState.x = 0;
   joyState.y = 0;
   runHeld = false;
+  shiftPressed = false;
   if (joystickKnobEl) joystickKnobEl.style.transform = 'translate(0px, 0px)';
   if (runBtnEl) runBtnEl.classList.toggle('active', runLocked);
 }
 
-function enterCharMode() {
+function triggerJump() {
+  if (!charMode) return;
+  if (isSitting) {
+    isSitting = false;
+  }
+  if (!isGrounded) return;
+  const speedMul = gameplay ? gameplay.getSpeedMultiplier() : 1.0;
+  playerVelY = WALK.jump * (speedMul > 1.01 ? 1.12 : 1.0);
+  isGrounded = false;
+}
+
+function runFadeTransition(fn) {
+  if (!screenFadeEl) {
+    fn();
+    return;
+  }
+  screenFadeEl.classList.add('active');
+  setTimeout(() => {
+    try {
+      fn();
+    } finally {
+      requestAnimationFrame(() => screenFadeEl.classList.remove('active'));
+    }
+  }, 180);
+}
+
+function snapCameraBehindPlayer(dist = 4.6, height = 2.3) {
+  const yaw = student.root.rotation.y;
+  const backX = -Math.sin(yaw);
+  const backZ = -Math.cos(yaw);
+  controls.target.set(playerPos.x, playerPos.y + 1.35, playerPos.z);
+  camera.position.set(
+    playerPos.x + backX * dist,
+    playerPos.y + height,
+    playerPos.z + backZ * dist
+  );
+  camAnim = null;
+}
+
+function enterBuilding(buildingId, spawnKey = 'lobby1F', { instant = false } = {}) {
+  const zone = interiorManager.getOrBuild(buildingId);
+  if (!zone) return false;
+
+  if (!charMode) {
+    enterCharMode({ skipAnim: true });
+  }
+
+  if (!activeIndoorZone) {
+    savedOutdoorVisibility.clear();
+    outdoorSceneObjects.forEach((obj) => {
+      savedOutdoorVisibility.set(obj, obj.visible);
+      obj.visible = false;
+    });
+  } else if (activeIndoorZone !== zone) {
+    activeIndoorZone.group.visible = false;
+  }
+
+  zone.group.visible = true;
+  sky.visible = false;
+  scene.background = new THREE.Color(buildingId === 'smartfarm' ? 0xdbeafe : 0x1e293b);
+  scene.fog = null;
+  bloomPass.enabled = false;
+  scene.environmentIntensity = 0.16;
+  renderer.toneMappingExposure = 0.96;
+
+  activeZoneId = buildingId;
+  activeIndoorZone = zone;
+  activeWalkables = zone.walkables;
+  activeColliderBoxes = zone.colliderBoxes;
+  activeColliderCircles = zone.colliderCircles;
+  activeInteractables = zone.interactables;
+  activeCameraBlockers = zone.cameraBlockers;
+  lastReturnSpot =
+    outdoorPortals.returnMap[`${buildingId}:${spawnKey}`] ||
+    outdoorPortals.returnMap[buildingId] ||
+    { pos: [STUDENT_SPAWN.x, spawnGroundY, STUDENT_SPAWN.z], yaw: 0 };
+
+  const sp = zone.spawns[spawnKey] || zone.spawns.lobby1F || Object.values(zone.spawns)[0];
+  playerPos.set(sp.x, sp.y, sp.z);
+  student.root.position.copy(playerPos);
+  student.root.rotation.y = sp.yaw ?? Math.PI;
+  playerVelY = 0;
+  isGrounded = true;
+  isSitting = false;
+  activeCheckpoint = [sp.x, sp.y, sp.z];
+
+  controls.minDistance = 2.0;
+  controls.maxDistance = 8.5;
+  if (!instant) {
+    snapCameraBehindPlayer(4.6, 2.3);
+  }
+
+  lastIndoorFloorLabel = zone.getFloorNameAtY(playerPos.y);
+  gameplay.recordBuildingStamp(buildingId, zone.title);
+  gameplay.setLocationLabel(`${zone.title} · ${lastIndoorFloorLabel}`, true);
+  return true;
+}
+
+function exitBuilding({ skipCameraSnap = false } = {}) {
+  if (!activeIndoorZone) return;
+  activeIndoorZone.group.visible = false;
+
+  outdoorSceneObjects.forEach((obj) => {
+    const prevVis = savedOutdoorVisibility.has(obj) ? savedOutdoorVisibility.get(obj) : true;
+    obj.visible = prevVis;
+  });
+  savedOutdoorVisibility.clear();
+
+  activeIndoorZone = null;
+  activeZoneId = 'outdoor';
+  activeWalkables = walkableMeshes;
+  activeColliderBoxes = colliderBoxes;
+  activeColliderCircles = colliderCircles;
+  activeInteractables = outdoorPortals.interactables;
+  activeCameraBlockers = [];
+  lastIndoorFloorLabel = '';
+
+  applyTimeMode(currentTimeMode);
+
+  const ret = lastReturnSpot || { pos: [STUDENT_SPAWN.x, spawnGroundY, STUDENT_SPAWN.z], yaw: 0 };
+  const [rx, ry, rz] = ret.pos;
+  const landedY = groundAt(rx, rz, ry) ?? ry;
+  playerPos.set(rx, landedY, rz);
+  student.root.position.copy(playerPos);
+  student.root.rotation.y = ret.yaw ?? 0;
+  playerVelY = 0;
+  isGrounded = true;
+  isSitting = false;
+  activeCheckpoint = null;
+
+  if (charMode) {
+    controls.minDistance = 3.2;
+    controls.maxDistance = 38;
+    if (!skipCameraSnap) {
+      snapCameraBehindPlayer(7.8, 3.5);
+    }
+  }
+  gameplay.setLocationLabel('야외 캠퍼스', false);
+}
+
+function teleportInsideFloor(floorKey) {
+  if (!activeIndoorZone) return;
+  const sp = activeIndoorZone.spawns[floorKey];
+  if (!sp) return;
+  const prevPos = playerPos.clone();
+  playerPos.set(sp.x, sp.y, sp.z);
+  student.root.position.copy(playerPos);
+  student.root.rotation.y = sp.yaw ?? Math.PI / 2;
+  playerVelY = 0;
+  isGrounded = true;
+  isSitting = false;
+  activeCheckpoint = [sp.x, sp.y, sp.z];
+
+  const delta = new THREE.Vector3().subVectors(playerPos, prevPos);
+  camera.position.add(delta);
+  controls.target.add(delta);
+
+  lastIndoorFloorLabel = activeIndoorZone.getFloorNameAtY(playerPos.y);
+  gameplay.setLocationLabel(`${activeIndoorZone.title} · ${lastIndoorFloorLabel}`, true);
+}
+
+function toggleSit(sitPos, sitYaw = 0, forceSit = false) {
+  if (!sitPos) return;
+  isSitting = forceSit ? true : !isSitting;
+  if (isSitting) {
+    playerPos.copy(sitPos);
+    student.root.position.copy(sitPos);
+    student.root.rotation.y = sitYaw;
+    playerVelY = 0;
+    isGrounded = true;
+  }
+}
+
+const gameplay = createGameplayController({
+  camera,
+  student,
+  onEnterBuilding: (bId, sKey) => runFadeTransition(() => enterBuilding(bId, sKey)),
+  onExitBuilding: () => runFadeTransition(() => exitBuilding()),
+  onTeleportInside: teleportInsideFloor,
+  onToggleSit: toggleSit,
+});
+
+function enterCharMode({ skipAnim = false } = {}) {
   if (charMode) return;
   charMode = true;
   clearCharacterInputs();
@@ -2244,36 +2506,51 @@ function enterCharMode() {
   }
   if (joystickEl) joystickEl.classList.remove('hidden');
   if (runBtnEl) runBtnEl.classList.remove('hidden');
+  if (jumpBtnEl) jumpBtnEl.classList.remove('hidden');
+  if (enterBuildingQuickBtnEl) enterBuildingQuickBtnEl.classList.add('hidden');
   if (hudBottomHintEl) hudBottomHintEl.textContent = CHAR_HINT_TEXT;
 
+  gameplay.setVisible(true);
+  gameplay.setLocationLabel(
+    activeIndoorZone ? `${activeIndoorZone.title} · ${activeIndoorZone.getFloorNameAtY(playerPos.y)}` : '야외 캠퍼스',
+    Boolean(activeIndoorZone)
+  );
+
   document.querySelectorAll('#buildingNav .nav-btn').forEach((b) => b.classList.remove('active'));
-  document.getElementById('inspectorSubtitle').textContent = '3인칭 캐릭터 자유 이동';
-  document.getElementById('inspectorTitle').textContent = '디미고 학생 (정문 ~ 캠퍼스 투어)';
+  document.getElementById('inspectorSubtitle').textContent = '3인칭 캐릭터 자유 이동 & 게임 모드';
+  document.getElementById('inspectorTitle').textContent = '디미고 학생 (캠퍼스 · 건물 탐험)';
   document.getElementById('inspectorDesc').textContent =
-    'WASD·방향키(모바일은 좌측 조이스틱)로 정문 오르막길, 인조잔디구장 스탠드, 본관 대계단 등 캠퍼스 곳곳을 자유롭게 걸어보세요. Shift(달리기 버튼)로 달릴 수 있습니다.';
+    'WASD·방향키(모바일 조이스틱)로 이동하고 Space(점프 버튼)로 점프하세요. 각 건물 현관의 빛나는 포털 앞에서 E 키(또는 버튼 터치)를 누르면 건물 내부로 입장합니다!';
   document.getElementById('floorSection').style.display = 'none';
 
   if (window.innerWidth <= 820) {
     setInspectorCollapsed(true);
   }
 
-  controls.minDistance = 3.2;
-  controls.maxDistance = 38;
+  controls.minDistance = activeIndoorZone ? 2.0 : 3.2;
+  controls.maxDistance = activeIndoorZone ? 8.5 : 38;
 
-  camAnim = {
-    startPos: camera.position.clone(),
-    endPos: new THREE.Vector3(playerPos.x, playerPos.y + 3.5, playerPos.z + 7.8),
-    startTarget: controls.target.clone(),
-    endTarget: new THREE.Vector3(playerPos.x, playerPos.y + 1.35, playerPos.z),
-    t: 0,
-  };
+  if (!skipAnim) {
+    camAnim = {
+      startPos: camera.position.clone(),
+      endPos: new THREE.Vector3(playerPos.x, playerPos.y + 3.5, playerPos.z + 7.8),
+      startTarget: controls.target.clone(),
+      endTarget: new THREE.Vector3(playerPos.x, playerPos.y + 1.35, playerPos.z),
+      t: 0,
+    };
+  }
 }
 
 function exitCharMode({ skipFocus = false } = {}) {
   if (!charMode) return;
+  if (activeIndoorZone) {
+    exitBuilding({ skipCameraSnap: true });
+  }
   charMode = false;
   runLocked = false;
+  isSitting = false;
   clearCharacterInputs();
+  gameplay.setVisible(false);
 
   if (charModeBtn) {
     charModeBtn.classList.remove('active');
@@ -2284,6 +2561,7 @@ function exitCharMode({ skipFocus = false } = {}) {
     runBtnEl.classList.add('hidden');
     runBtnEl.classList.remove('active');
   }
+  if (jumpBtnEl) jumpBtnEl.classList.add('hidden');
   if (hudBottomHintEl) hudBottomHintEl.textContent = DEFAULT_HINT_TEXT;
 
   controls.minDistance = 12;
@@ -2311,6 +2589,15 @@ function isFormElementFocused() {
 
 window.addEventListener('keydown', (e) => {
   if (isFormElementFocused()) return;
+  if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.shiftKey) {
+    shiftPressed = true;
+  }
+  if (gameplay.isModalOpen()) {
+    if (e.code === 'Escape') {
+      document.getElementById('gameModalCloseBtn')?.click();
+    }
+    return;
+  }
   if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyC') {
     e.preventDefault();
     toggleCharMode();
@@ -2321,6 +2608,16 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (!charMode) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    triggerJump();
+    return;
+  }
+  if (e.code === 'KeyE') {
+    e.preventDefault();
+    gameplay.triggerInteract(activeIndoorZone);
+    return;
+  }
   if (
     e.code === 'KeyW' ||
     e.code === 'KeyA' ||
@@ -2340,6 +2637,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   keyState.delete(e.code);
+  shiftPressed = Boolean(e.shiftKey);
 });
 
 window.addEventListener('blur', clearCharacterInputs);
@@ -2416,6 +2714,31 @@ if (runBtnEl) {
   });
 }
 
+if (jumpBtnEl) {
+  jumpBtnEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    triggerJump();
+  });
+}
+
+const FOCUS_TO_INTERIOR = {
+  main: 'main',
+  itcenter: 'itcenter',
+  field: 'gym',
+  woojung: 'woojung',
+  hakbong: 'hakbong',
+  smartfarm: 'smartfarm',
+};
+
+if (enterBuildingQuickBtnEl) {
+  enterBuildingQuickBtnEl.addEventListener('click', () => {
+    const bId = enterBuildingQuickBtnEl.dataset.buildingId;
+    if (bId) {
+      runFadeTransition(() => enterBuilding(bId, 'lobby1F'));
+    }
+  });
+}
+
 function focusView(key) {
   if (charMode) {
     exitCharMode({ skipFocus: true });
@@ -2424,6 +2747,16 @@ function focusView(key) {
   document.getElementById('inspectorTitle').textContent = info.title;
   document.getElementById('inspectorSubtitle').textContent = info.subtitle;
   document.getElementById('inspectorDesc').textContent = info.desc;
+
+  if (enterBuildingQuickBtnEl) {
+    const mappedId = FOCUS_TO_INTERIOR[key];
+    if (mappedId) {
+      enterBuildingQuickBtnEl.dataset.buildingId = mappedId;
+      enterBuildingQuickBtnEl.classList.remove('hidden');
+    } else {
+      enterBuildingQuickBtnEl.classList.add('hidden');
+    }
+  }
 
   document.querySelectorAll('#buildingNav .nav-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.focus === key);
@@ -2565,84 +2898,92 @@ if (toggleInspectorBtn) {
 }
 
 // 주간 / 노을 / 야자 조명 전환
+function applyTimeMode(mode) {
+  currentTimeMode = mode;
+  if (activeIndoorZone) {
+    sky.visible = false;
+    return;
+  }
+  scene.fog = outdoorFog;
+  if (mode === 'day') {
+    sky.visible = true;
+    updateSkyShader(48, 145, 2.4, 1.15, 0.004, 0.8);
+    scene.background = new THREE.Color(0x9ec5e8);
+    scene.fog.color.setHex(0x9ec5e8);
+    scene.fog.near = 155;
+    scene.fog.far = 400;
+    scene.environment = dayEnvTexture;
+    scene.environmentIntensity = 0.4;
+    renderer.toneMappingExposure = 1.0;
+    sunLight.color.setHex(0xfffbeb);
+    sunLight.intensity = 1.65;
+    sunLight.position.set(55, 85, 50);
+    hemiLight.color.setHex(0xeef6ff);
+    hemiLight.groundColor.setHex(0x4b5563);
+    hemiLight.intensity = 0.75;
+    campusWarmLights.visible = false;
+    bloomPass.enabled = false;
+    windowMaterials.forEach((m) => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; });
+  } else if (mode === 'sunset') {
+    // 물리 대기 산란 석양 하늘 + 골든아워 장그림자 + 보랏빛 황혼 그림자 대비 + 유리 커튼월 노을 반사 + 캠퍼스 가로등 점등
+    sky.visible = true;
+    updateSkyShader(2.4, -68, 10.5, 3.3, 0.012, 0.88);
+    scene.background = new THREE.Color(0x3b1f47);
+    scene.fog.color.setHex(0x7c4559);
+    scene.fog.near = 165;
+    scene.fog.far = 440;
+    scene.environment = sunsetEnvTexture;
+    scene.environmentIntensity = 0.68;
+    renderer.toneMappingExposure = 1.08;
+    sunLight.color.setHex(0xff7a2f);
+    sunLight.intensity = 2.85;
+    sunLight.position.set(-88, 19, 32);
+    hemiLight.color.setHex(0x9f7aea);       // 황혼 보랏빛 천공광(차가운 그늘 대비)
+    hemiLight.groundColor.setHex(0x451a03); // 따뜻한 지면 반사광
+    hemiLight.intensity = 0.72;
+    campusWarmLights.visible = true;
+    bloomPass.enabled = true;
+    bloomPass.strength = 0.24;
+    bloomPass.radius = 0.42;
+    bloomPass.threshold = 0.82;
+    windowMaterials.forEach((m) => {
+      m.emissive.setHex(0xffb35c);
+      m.emissiveIntensity = m.userData.isCurtain ? 0.36 : 0.92;
+    });
+  } else {
+    // 야자 모드: 노을 모드보다 살짝 더 어두운 블루아워/초저녁 여명 + 선명한 형광등 창문 불빛
+    sky.visible = true;
+    updateSkyShader(-1.2, -68, 9.0, 2.8, 0.01, 0.85);
+    scene.background = new THREE.Color(0x181633);
+    scene.fog.color.setHex(0x2d2442);
+    scene.fog.near = 160;
+    scene.fog.far = 430;
+    scene.environment = nightEnvTexture;
+    scene.environmentIntensity = 0.34;
+    renderer.toneMappingExposure = 0.96;
+    sunLight.color.setHex(0x818cf8);
+    sunLight.intensity = 0.85;
+    sunLight.position.set(-88, 16, 32);
+    hemiLight.color.setHex(0x6366f1);
+    hemiLight.groundColor.setHex(0x1e1b2e);
+    hemiLight.intensity = 0.48;
+    campusWarmLights.visible = true;
+    bloomPass.enabled = true;
+    bloomPass.strength = 0.32;
+    bloomPass.radius = 0.34;
+    bloomPass.threshold = 0.84;
+    windowMaterials.forEach((m) => {
+      m.emissive.setHex(0xe0f2fe);
+      m.emissiveIntensity = m.userData.isCurtain ? 0.9 : 1.85;
+    });
+  }
+}
+
 document.querySelectorAll('[data-time]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-time]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
-    const mode = btn.dataset.time;
-
-    if (mode === 'day') {
-      sky.visible = true;
-      updateSkyShader(48, 145, 2.4, 1.15, 0.004, 0.8);
-      scene.background = new THREE.Color(0x9ec5e8);
-      scene.fog.color.setHex(0x9ec5e8);
-      scene.fog.near = 155;
-      scene.fog.far = 400;
-      scene.environment = dayEnvTexture;
-      scene.environmentIntensity = 0.4;
-      renderer.toneMappingExposure = 1.0;
-      sunLight.color.setHex(0xfffbeb);
-      sunLight.intensity = 1.65;
-      sunLight.position.set(55, 85, 50);
-      hemiLight.color.setHex(0xeef6ff);
-      hemiLight.groundColor.setHex(0x4b5563);
-      hemiLight.intensity = 0.75;
-      campusWarmLights.visible = false;
-      bloomPass.enabled = false;
-      windowMaterials.forEach((m) => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; });
-    } else if (mode === 'sunset') {
-      // 물리 대기 산란 석양 하늘 + 골든아워 장그림자 + 보랏빛 황혼 그림자 대비 + 유리 커튼월 노을 반사 + 캠퍼스 가로등 점등
-      sky.visible = true;
-      updateSkyShader(2.4, -68, 10.5, 3.3, 0.012, 0.88);
-      scene.background = new THREE.Color(0x3b1f47);
-      scene.fog.color.setHex(0x7c4559);
-      scene.fog.near = 165;
-      scene.fog.far = 440;
-      scene.environment = sunsetEnvTexture;
-      scene.environmentIntensity = 0.68;
-      renderer.toneMappingExposure = 1.08;
-      sunLight.color.setHex(0xff7a2f);
-      sunLight.intensity = 2.85;
-      sunLight.position.set(-88, 19, 32);
-      hemiLight.color.setHex(0x9f7aea);       // 황혼 보랏빛 천공광(차가운 그늘 대비)
-      hemiLight.groundColor.setHex(0x451a03); // 따뜻한 지면 반사광
-      hemiLight.intensity = 0.72;
-      campusWarmLights.visible = true;
-      bloomPass.enabled = true;
-      bloomPass.strength = 0.24;
-      bloomPass.radius = 0.42;
-      bloomPass.threshold = 0.82;
-      windowMaterials.forEach((m) => {
-        m.emissive.setHex(0xffb35c);
-        m.emissiveIntensity = m.userData.isCurtain ? 0.36 : 0.92;
-      });
-    } else {
-      // 야자 모드: 노을 모드보다 살짝 더 어두운 블루아워/초저녁 여명 + 선명한 형광등 창문 불빛
-      sky.visible = true;
-      updateSkyShader(-1.2, -68, 9.0, 2.8, 0.01, 0.85);
-      scene.background = new THREE.Color(0x181633);
-      scene.fog.color.setHex(0x2d2442);
-      scene.fog.near = 160;
-      scene.fog.far = 430;
-      scene.environment = nightEnvTexture;
-      scene.environmentIntensity = 0.34;
-      renderer.toneMappingExposure = 0.96;
-      sunLight.color.setHex(0x818cf8);
-      sunLight.intensity = 0.85;
-      sunLight.position.set(-88, 16, 32);
-      hemiLight.color.setHex(0x6366f1);
-      hemiLight.groundColor.setHex(0x1e1b2e);
-      hemiLight.intensity = 0.48;
-      campusWarmLights.visible = true;
-      bloomPass.enabled = true;
-      bloomPass.strength = 0.32;
-      bloomPass.radius = 0.34;
-      bloomPass.threshold = 0.84;
-      windowMaterials.forEach((m) => {
-        m.emissive.setHex(0xe0f2fe);
-        m.emissiveIntensity = m.userData.isCurtain ? 0.9 : 1.85;
-      });
-    }
+    applyTimeMode(btn.dataset.time);
   });
 });
 
@@ -2697,12 +3038,94 @@ const camForward = new THREE.Vector3();
 const camRight = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
 const camDelta = new THREE.Vector3();
+const camOccludeRay = new THREE.Raycaster();
+const camDirVec = new THREE.Vector3();
+
+function stepVerticalPhysics(dt) {
+  // 움직이는 Obby 발판 위에 서 있으면 발판 변위만큼 동반 이동
+  if (isGrounded && activeIndoorZone) {
+    for (const mp of activeIndoorZone.movingPlatforms) {
+      const mx = mp.mesh.position.x;
+      const my = mp.mesh.position.y + mp.topOffset;
+      const mz = mp.mesh.position.z;
+      if (
+        Math.abs(playerPos.x - mx) <= mp.halfW &&
+        Math.abs(playerPos.z - mz) <= mp.halfD &&
+        Math.abs(playerPos.y - my) < 0.35
+      ) {
+        playerPos.add(mp.delta);
+        break;
+      }
+    }
+  }
+
+  // 점프 패드 (트램펄린) 발동 체크
+  if (activeIndoorZone && playerVelY <= 0.5) {
+    for (const pad of activeIndoorZone.jumpPads) {
+      if (
+        Math.hypot(playerPos.x - pad.x, playerPos.z - pad.z) <= pad.r &&
+        Math.abs(playerPos.y - pad.y) < 0.32
+      ) {
+        playerVelY = pad.boostVel;
+        isGrounded = false;
+        isSitting = false;
+        break;
+      }
+    }
+  }
+
+  // 공중 중력 & 착지 판정
+  if (!isGrounded) {
+    const prevY = playerPos.y;
+    playerVelY += WALK.gravity * dt;
+    playerPos.y += playerVelY * dt;
+
+    if (playerVelY <= 0) {
+      const groundY = groundAt(playerPos.x, playerPos.z, prevY, 12.0);
+      if (groundY !== null && playerPos.y <= groundY + 0.04 && prevY >= groundY - 0.55) {
+        playerPos.y = groundY;
+        playerVelY = 0;
+        isGrounded = true;
+      }
+    }
+  } else {
+    // 서 있는 상태에서도 발밑 움직임·계단 미세 보정
+    const gNow = groundAt(playerPos.x, playerPos.z, playerPos.y, 3.0);
+    if (gNow === null || playerPos.y - gNow > WALK.maxDrop) {
+      isGrounded = false;
+    } else if (Math.abs(playerPos.y - gNow) <= WALK.maxStepUp) {
+      playerPos.y = gNow;
+    }
+  }
+
+  // 실내 Obby 체크포인트 & 위험 매트(추락 시 안전 복귀)
+  if (activeIndoorZone) {
+    for (const cp of activeIndoorZone.checkpoints) {
+      if (
+        Math.hypot(playerPos.x - cp.x, playerPos.z - cp.z) <= cp.r &&
+        Math.abs(playerPos.y - cp.y) < 1.2
+      ) {
+        activeCheckpoint = cp.spawn;
+      }
+    }
+    for (const hz of activeIndoorZone.hazardBoxes) {
+      if (hz.containsPoint(playerPos) && activeCheckpoint) {
+        playerPos.set(activeCheckpoint[0], activeCheckpoint[1], activeCheckpoint[2]);
+        student.root.position.copy(playerPos);
+        playerVelY = 0;
+        isGrounded = true;
+        gameplay.showToast('💫 매트로 떨어져 시작 지점으로 복귀했습니다!');
+        break;
+      }
+    }
+  }
+}
 
 function updateCharacterAndCamera(dt) {
   let inX = 0;
   let inY = 0;
 
-  if (charMode) {
+  if (charMode && !gameplay.isModalOpen()) {
     if (keyState.has('KeyD') || keyState.has('ArrowRight')) inX += 1;
     if (keyState.has('KeyA') || keyState.has('ArrowLeft')) inX -= 1;
     if (keyState.has('KeyW') || keyState.has('ArrowUp')) inY += 1;
@@ -2723,10 +3146,14 @@ function updateCharacterAndCamera(dt) {
 
   const isRunning =
     charMode &&
-    (keyState.has('ShiftLeft') || keyState.has('ShiftRight') || runHeld || runLocked);
+    !gameplay.isModalOpen() &&
+    (shiftPressed || keyState.has('ShiftLeft') || keyState.has('ShiftRight') || runHeld || runLocked);
 
   let actuallyMoved = false;
   if (moveStrength > 0.02) {
+    if (isSitting) {
+      isSitting = false;
+    }
     camForward.subVectors(controls.target, camera.position);
     camForward.y = 0;
     if (camForward.lengthSq() < 1e-6) camForward.set(0, 0, -1);
@@ -2735,22 +3162,39 @@ function updateCharacterAndCamera(dt) {
 
     const dirX = camForward.x * inY + camRight.x * inX;
     const dirZ = camForward.z * inY + camRight.z * inX;
-    const stepSpeed = (isRunning ? WALK.run : WALK.speed) * moveStrength;
+    const stepSpeed =
+      (isRunning ? WALK.run : WALK.speed) * moveStrength * gameplay.getSpeedMultiplier();
 
-    actuallyMoved = tryMove(playerPos, dirX * stepSpeed * dt, dirZ * stepSpeed * dt);
+    if (isGrounded) {
+      actuallyMoved = tryMove(playerPos, dirX * stepSpeed * dt, dirZ * stepSpeed * dt);
+    } else {
+      actuallyMoved = tryAirMove(playerPos, dirX * stepSpeed * dt, dirZ * stepSpeed * dt);
+    }
     student.setYaw(Math.atan2(dirX, dirZ), dt);
   }
 
-  // 계단·경사로 단차를 부드럽게 보간해 캐릭터와 추적 카메라의 수직 튀김 방지
+  if (charMode) {
+    stepVerticalPhysics(dt);
+  }
+
+  // 계단·경사로·점프 수직 위치 반영
   student.root.position.x = playerPos.x;
   student.root.position.z = playerPos.z;
-  student.root.position.y = THREE.MathUtils.lerp(
-    student.root.position.y,
-    playerPos.y,
-    Math.min(1, dt * 18)
-  );
+  if (!isGrounded) {
+    student.root.position.y = playerPos.y;
+  } else {
+    student.root.position.y = THREE.MathUtils.lerp(
+      student.root.position.y,
+      playerPos.y,
+      Math.min(1, dt * 18)
+    );
+  }
 
-  student.update(dt, actuallyMoved ? moveStrength : 0, isRunning);
+  student.update(dt, actuallyMoved ? moveStrength : 0, isRunning, {
+    airborne: !isGrounded,
+    velY: playerVelY,
+    sitting: isSitting,
+  });
 
   if (charMode) {
     desiredTarget.set(playerPos.x, student.root.position.y + 1.35, playerPos.z);
@@ -2762,12 +3206,42 @@ function updateCharacterAndCamera(dt) {
       camDelta.subVectors(desiredTarget, controls.target);
       camera.position.add(camDelta);
       controls.target.copy(desiredTarget);
+
+      // 실내 벽·천장 카메라 가림 방지 레이캐스트 보정 (로블록스 스타일)
+      if (activeIndoorZone && activeCameraBlockers.length > 0) {
+        camDirVec.subVectors(camera.position, controls.target);
+        const desiredDist = camDirVec.length();
+        if (desiredDist > 0.2) {
+          camDirVec.normalize();
+          camOccludeRay.set(controls.target, camDirVec);
+          camOccludeRay.far = desiredDist;
+          const occHits = camOccludeRay.intersectObjects(activeCameraBlockers, false);
+          if (occHits.length > 0) {
+            const safeDist = Math.max(1.2, occHits[0].distance - 0.35);
+            camera.position.copy(controls.target).addScaledVector(camDirVec, safeDist);
+          }
+        }
+      }
+    }
+
+    if (activeIndoorZone) {
+      const flLabel = activeIndoorZone.getFloorNameAtY(playerPos.y);
+      if (flLabel !== lastIndoorFloorLabel) {
+        lastIndoorFloorLabel = flLabel;
+        gameplay.setLocationLabel(`${activeIndoorZone.title} · ${flLabel}`, true);
+      }
     }
   }
 }
 
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (activeIndoorZone) {
+    activeIndoorZone.update(dt, playerPos);
+  } else {
+    outdoorPortals.update(dt);
+  }
 
   updateCharacterAndCamera(dt);
 
@@ -2779,13 +3253,14 @@ function animate() {
     if (camAnim.t >= 1) camAnim = null;
   }
   controls.update();
+  gameplay.update(dt, charMode, playerPos, activeInteractables, activeIndoorZone);
   composer.render();
 }
 
 renderer.setAnimationLoop(animate);
 
 // ============================================================================
-// 7. 자체 검증 훅 (?selftest=1 호출 시 지형 스냅·경사로·계단·충돌 자동 검증)
+// 7. 자체 검증 훅 (?selftest=1 호출 시 야외 + 6대 건물 실내 + 점프 물리 자동 검증)
 // ============================================================================
 if (new URLSearchParams(window.location.search).get('selftest') === '1') {
   const checks = [];
@@ -2830,6 +3305,38 @@ if (new URLSearchParams(window.location.search).get('selftest') === '1') {
   const grandProbe = new THREE.Vector3(MAIN_POS.x + 15.8, 7.0, MAIN_POS.z + 15.8);
   for (let i = 0; i < 60; i++) tryMove(grandProbe, -0.10, -0.10);
   check('main-grand-stairs-10', grandProbe.y >= 9.0, `endY=${grandProbe.y.toFixed(2)}`);
+
+  // 7) 6개 건물 실내 진입 & 스폰 바닥/비충돌 확인
+  const indoorIds = ['main', 'itcenter', 'gym', 'woojung', 'hakbong', 'smartfarm'];
+  const indoorDetails = [];
+  let allInteriorsOk = true;
+  for (const id of indoorIds) {
+    enterBuilding(id, 'lobby1F', { instant: true });
+    const gy = groundAt(playerPos.x, playerPos.z, playerPos.y);
+    const blk = blocked(playerPos.x, playerPos.z, playerPos.y);
+    if (gy === null || blk) allInteriorsOk = false;
+    indoorDetails.push(`${id}:${gy !== null ? gy.toFixed(1) : 'null'}/${blk}`);
+  }
+  check('interiors-all-6', allInteriorsOk, indoorDetails.join(', '));
+
+  // 8) 본관 실내 외벽 충돌 & 열린 복도/계단 이동 + 점프 물리 검증
+  enterBuilding('main', 'lobby1F', { instant: true });
+  const wallBlocked = blocked(22.0, 0, 0.5);
+  const hallOpen = blocked(0, 0, 0.5);
+  check('indoor-wall-block', wallBlocked === true && hallOpen === false, `wall=${wallBlocked}, hall=${hallOpen}`);
+
+  const startJumpY = playerPos.y;
+  triggerJump();
+  let maxJumpY = startJumpY;
+  for (let i = 0; i < 60; i++) {
+    stepVerticalPhysics(0.02);
+    if (playerPos.y > maxJumpY) maxJumpY = playerPos.y;
+  }
+  check('jump-physics', maxJumpY > startJumpY + 0.8 && isGrounded === true, `peak=${maxJumpY.toFixed(2)}, grounded=${isGrounded}`);
+
+  // 검증 후 원래 야외 전경으로 깔끔하게 복귀
+  exitBuilding({ skipCameraSnap: true });
+  exitCharMode({ skipFocus: true });
 
   const allPassed = checks.every((c) => c.ok);
   window.__selftest = { allPassed, checks };
