@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createSchoolgirl } from './student.js';
 
 // ============================================================================
 // 1. 캠퍼스 & 평면도 데이터 (OT 자료집 건물 배치도 + 본관/정보기술문화센터 평면도)
@@ -29,9 +30,9 @@ const BUILDING_INFO = {
   main: {
     title: '본관동 (B1F ~ 3F + 옥상 골프연습장)',
     subtitle: '본관동 · 총 52실 (상단 대지)',
-    desc: '정문 오르막길 최상단 북서쪽에 위치합니다. 원형 코너 로툰다와 남동쪽 사선 대계단 출입구, (옥상) 골프연습장이 특징입니다.',
-    camPos: [-32, 39, 16],
-    target: [-42, 9, -16],
+    desc: '정문 오르막길과 상단 중앙도로 뒤편 북서쪽에 위치합니다. 원형 코너 로툰다와 남동쪽 사선 대계단 출입구, (옥상) 골프연습장이 특징입니다.',
+    camPos: [-30, 39, 6],
+    target: [-42, 9, -26],
   },
   itcenter: {
     title: '정보기술문화센터 (1F ~ 5F 대강당)',
@@ -416,7 +417,7 @@ scene.add(sunLight);
 const campusWarmLights = new THREE.Group();
 campusWarmLights.visible = false;
 [
-  [-34, 11.5, -11, 220, 34], // 본관 안마당 & 대계단
+  [-34, 11.5, -21, 220, 34], // 본관 안마당 & 대계단
   [-8, 10.5, -6, 180, 30],   // 정보기술문화센터 정문 앞
   [-28, 7.5, 18, 160, 30],   // 정문 오르막길 가로등
   [-28, 6.0, 34, 150, 26],   // 정문 문주 조명
@@ -435,6 +436,22 @@ const allLabels = [];
 const clickableTargets = [];
 const windowMaterials = [];
 let labelsVisible = true;
+
+// 캐릭터 보행 가능 지면(레이캐스트 대상) 및 충돌체 레지스트리
+const walkableMeshes = [];
+const colliderMeshes = [];
+const colliderBoxes = [];
+const colliderCircles = [];
+
+function addWalkable(...meshes) {
+  meshes.forEach((m) => { if (m) walkableMeshes.push(m); });
+}
+function addColliderMesh(...meshes) {
+  meshes.forEach((m) => { if (m) colliderMeshes.push(m); });
+}
+function addColliderCircle(x, z, r) {
+  colliderCircles.push({ x, z, r });
+}
 
 function createLabelSprite(text, bgColor = 'rgba(15,23,42,0.82)', textColor = '#f8fafc', scale = 1) {
   const canvas = document.createElement('canvas');
@@ -753,15 +770,17 @@ function buildEnvironment() {
   lowerPlaza.position.set(2, 0, 35);
   lowerPlaza.receiveShadow = true;
   scene.add(lowerPlaza);
+  addWalkable(lowerPlaza);
 
-  // 상단 캠퍼스 대지 (인조잔디구장 y=5.0보다 2m 높은 y=7.0 단차, Z: -46 ~ -1.2)
+  // 상단 캠퍼스 대지 (인조잔디구장 y=5.0보다 2m 높은 y=7.0 단차, Z: -54.0 ~ -1.2)
   const upperTerrace = new THREE.Mesh(
-    new THREE.BoxGeometry(142, 7.0, 44.8),
+    new THREE.BoxGeometry(142, 7.0, 52.8),
     new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
   );
-  upperTerrace.position.set(4, 3.5, -23.6);
+  upperTerrace.position.set(4, 3.5, -27.6);
   upperTerrace.receiveShadow = true;
   scene.add(upperTerrace);
+  addWalkable(upperTerrace);
 
   // 남측 전면 도로 & 체육관 앞 주차장 구획선 (y=0.05)
   const frontRoad = new THREE.Mesh(
@@ -771,6 +790,7 @@ function buildEnvironment() {
   frontRoad.position.set(0, 0.02, 41);
   frontRoad.receiveShadow = true;
   scene.add(frontRoad);
+  addWalkable(frontRoad);
 
   // 체육관 앞 주차장(하단 y=0) 및 우정학사 서측 주차장(상단 y=5.0)
   const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
@@ -808,6 +828,7 @@ function buildEnvironment() {
   midRoad.position.set(2, 7.03, -3.5);
   midRoad.receiveShadow = true;
   scene.add(midRoad);
+  addWalkable(midRoad);
 
   // 정문 -> 본관동 오르막길 (z=34.5, y=0 -> z=-2.5, y=7.0 경사 램프)
   const rampLen = Math.hypot(37, 7.0);
@@ -820,16 +841,17 @@ function buildEnvironment() {
   uphillRoad.rotation.x = rampAngle;
   uphillRoad.receiveShadow = true;
   scene.add(uphillRoad);
+  addWalkable(uphillRoad);
   const uphillLbl = createLabelSprite('본관동 오르막길', 'rgba(30,41,59,0.85)', '#fde68a', 0.72);
   uphillLbl.position.set(-28, 6.2, 16);
   scene.add(uphillLbl);
 
-  // 광덕산 자락 (북측 산지 언덕 — 상단 대지 z=-46 뒤쪽으로 배치)
+  // 광덕산 자락 (북측 산지 언덕 — 상단 대지 z=-54 뒤쪽으로 배치)
   const hillMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.95 });
   const hills = [
-    [-65, 18, -92, 58, 36, 40],
-    [-8, 24, -98, 74, 44, 42],
-    [48, 20, -96, 62, 38, 40],
+    [-65, 18, -98, 58, 36, 40],
+    [-8, 24, -104, 74, 44, 42],
+    [48, 20, -100, 62, 38, 40],
     [-108, 14, -30, 36, 24, 54],
     [108, 12, -28, 36, 20, 52],
   ];
@@ -841,13 +863,13 @@ function buildEnvironment() {
     scene.add(hill);
   }
 
-  // 나무 배치
+  // 나무 배치 (상단 대지 영역 나무는 y=7.0 지면 위에 배치, 본관 뒤편으로 여유 있게 이격)
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
   const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2f6e2b, roughness: 0.85 });
   const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3f8236, roughness: 0.85 });
   const treeCoords = [
-    [-75, -28], [-65, -36], [-52, -38], [-38, -40], [-22, -40], [-8, -38], [12, -38], [26, -38],
-    [64, -36], [70, -24], [-72, 34], [-36, 34], [-18, 34], [42, 34], [68, 32], [-64, 14],
+    [-75, -28], [-64, -46], [-52, -48], [-38, -48], [-22, -46], [-8, -43], [12, -42], [26, -42],
+    [64, -42], [70, -24], [-72, 34], [-36, 34], [-18, 34], [42, 34], [68, 32], [-64, 14],
   ];
   treeCoords.forEach(([tx, tz], idx) => {
     const g = new THREE.Group();
@@ -861,8 +883,10 @@ function buildEnvironment() {
     crown.position.y = 3.4;
     crown.castShadow = true;
     g.add(trunk, crown);
-    g.position.set(tx, 0, tz);
+    const ty = tx >= -66 && tx <= 74 && tz <= -2 ? 7.0 : 0;
+    g.position.set(tx, ty, tz);
     scene.add(g);
+    addColliderCircle(tx, tz, 0.6);
   });
 
   // 교문 (정문: 어두운 석재 문주 + 현판 + 거대 3D '@' 조형물 + 우측 스틸 빔 / 후문)
@@ -878,6 +902,7 @@ function buildEnvironment() {
     p2.position.set(2.6, 1.9, 0);
     p1.castShadow = p2.castShadow = true;
     gate.add(p1, p2);
+    addColliderMesh(p1, p2);
 
     if (isMainGate) {
       // 흰색 학교 현판 보드
@@ -941,6 +966,7 @@ function buildEnvironment() {
   gymBody.position.y = 2.45;
   gymBody.castShadow = gymBody.receiveShadow = true;
   fieldGroup.add(gymBody);
+  addColliderMesh(gymBody);
 
   // 주차장 방면(남측) 지하 체육관 유리창 띠 & 입구
   const gymWin = makeWindowMat(0x7dd3fc);
@@ -955,6 +981,7 @@ function buildEnvironment() {
   track.position.y = 5.02;
   track.receiveShadow = true;
   fieldGroup.add(track);
+  addWalkable(track);
 
   // 북측 콘크리트 스탠드 계단 (인조잔디구장 y=5.0 → 중앙도로·정보기술문화센터 y=7.0 단차 연결)
   const bleacherMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 });
@@ -963,12 +990,14 @@ function buildEnvironment() {
     step.position.set(0, 5.22 + s * 0.4, -13.8 - s * 0.75);
     step.receiveShadow = true;
     fieldGroup.add(step);
+    addWalkable(step);
   }
   const gymGateBox = new THREE.Mesh(
     new THREE.BoxGeometry(5.6, 2.1, 2.8),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })
   );
   gymGateBox.position.set(-10, 6.2, -15.6);
+  addColliderMesh(gymGateBox);
   const gymGateBadge = new THREE.Mesh(
     new THREE.PlaneGeometry(1.4, 1.4),
     new THREE.MeshBasicMaterial({ color: 0xe11d74 })
@@ -984,6 +1013,7 @@ function buildEnvironment() {
   eastApronBase.position.set(33.5, 2.5, 0);
   eastApronBase.receiveShadow = true;
   fieldGroup.add(eastApronBase);
+  addWalkable(eastApronBase);
 
   [-6.5, 6.5].forEach((cz) => {
     const cLine = new THREE.LineSegments(
@@ -1008,6 +1038,7 @@ function buildEnvironment() {
   const southFence = new THREE.Mesh(new THREE.BoxGeometry(67, 2.2, 0.15), fenceMat);
   southFence.position.set(5.5, 6.2, 16);
   fieldGroup.add(westFence, eastFence, southFence);
+  addColliderMesh(westFence, eastFence, southFence);
 
   const turf = new THREE.Mesh(
     new THREE.PlaneGeometry(50, 26),
@@ -1017,6 +1048,7 @@ function buildEnvironment() {
   turf.position.y = 5.15;
   turf.receiveShadow = true;
   fieldGroup.add(turf);
+  addWalkable(turf);
 
   // 골대 2개 (y=5.15 기준)
   const goalMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
@@ -1028,6 +1060,8 @@ function buildEnvironment() {
     const post2 = post1.clone();
     post2.position.set(gx, 6.25, 2.5);
     fieldGroup.add(crossbar, post1, post2);
+    addColliderCircle(2 + gx, 15 - 2.5, 0.25);
+    addColliderCircle(2 + gx, 15 + 2.5, 0.25);
   });
 
   const fieldLbl = createLabelSprite('(지상) 인조잔디구장', 'rgba(20,83,45,0.88)', '#ecfdf5', 0.95);
@@ -1076,6 +1110,7 @@ function buildEnvironment() {
   groveMound.position.set(17, 6.6, -28);
   groveMound.receiveShadow = true;
   scene.add(groveMound);
+  addWalkable(groveMound);
 
   const groveCoords = [
     [4, -22], [8, -20], [12, -21], [18, -20], [24, -21], [29, -22],
@@ -1096,6 +1131,7 @@ function buildEnvironment() {
     g.add(trunk, crown);
     g.position.set(tx, 7.0, tz);
     scene.add(g);
+    addColliderCircle(tx, tz, 0.6);
   });
 
   // 농구장 / 족구장 (상단 y=7.0, 숲 앞쪽)
@@ -1108,6 +1144,7 @@ function buildEnvironment() {
   court.receiveShadow = true;
   court.userData = { focusKey: 'cosmos' };
   clickableTargets.push(court);
+  addWalkable(court);
   const courtLbl = createLabelSprite('농구장 / 족구장', 'rgba(30,58,138,0.88)', '#eff6ff', 0.85);
   courtLbl.position.set(0, 3.2, 0);
   courtGroup.add(court, courtLbl);
@@ -1160,6 +1197,7 @@ function buildEnvironment() {
   fLbl.position.set(46, 3.0, -18);
   gardenGroup.add(cosmosBed, farmBed, cLbl, fLbl);
   scene.add(gardenGroup);
+  addWalkable(cosmosBed, farmBed);
 }
 
 // ============================================================================
@@ -1368,10 +1406,12 @@ function createHippedRoofGeo(width, depth, height, ridgeZ = 4.2) {
   return geo;
 }
 
+const MAIN_POS = { x: -46, y: 7.0, z: -33.5 };
+
 function buildMainBuilding() {
   const group = new THREE.Group();
-  // 드론 전경 기준 북서쪽 상단 대지(y=7.0): 원형 코너가 북서(-X, -Z), 날개가 동(+X)과 남(+Z)으로 뻗음
-  group.position.set(-46, 7.0, -23.5);
+  // 중앙 동서 도로(Z: -5.75 ~ -1.25)를 침범하지 않도록 도로 북측 뒤편(z=-33.5)에 여유 있게 배치 (최남단 돌출부 z=-8.3)
+  group.position.set(MAIN_POS.x, MAIN_POS.y, MAIN_POS.z);
   floorSystem.main.group = group;
 
   // 외관 그룹 (적갈색 벽돌 + 베이지 석재 + 원형 코너 로툰다 + 남동쪽 사선 대계단 + 옥상 골프연습장)
@@ -1409,6 +1449,7 @@ function buildMainBuilding() {
   courtyardBase.receiveShadow = true;
   courtyardBase.castShadow = true;
   ext.add(courtyardBase);
+  addWalkable(courtyardBase);
 
   // 대계단 좌·우측 돌출 석축 + 경사 잔디 언덕 (대계단을 양옆에서 감싸는 형태)
   const makeFlankLawn = (cx, cz, rotY) => {
@@ -1426,6 +1467,8 @@ function buildMainBuilding() {
   };
   ext.add(makeFlankLawn(15.2, 8.2, Math.PI / 4));
   ext.add(makeFlankLawn(8.2, 15.2, Math.PI / 4));
+  addColliderCircle(MAIN_POS.x + 15.2, MAIN_POS.z + 8.2, 2.25);
+  addColliderCircle(MAIN_POS.x + 8.2, MAIN_POS.z + 15.2, 2.25);
 
   // 잔디 언덕 위 소나무
   [[14.6, 7.6], [12.8, 5.8], [7.6, 14.6], [5.8, 12.8]].forEach(([px, pz]) => {
@@ -1448,6 +1491,7 @@ function buildMainBuilding() {
     step.castShadow = true;
     step.receiveShadow = true;
     ext.add(step);
+    addWalkable(step);
   }
   // 대계단 좌우 화강석 소맷돌(난간 턱)
   [-4.95, 4.95].forEach((offset) => {
@@ -1508,6 +1552,8 @@ function buildMainBuilding() {
     bldg.add(rw);
   });
   bldg.add(wingN, endTowerN, endTowerNGlass, endTowerNDoor, endRoofN, endApseN);
+  addColliderMesh(wingN, endTowerN);
+  addColliderCircle(MAIN_POS.x + 20.8, MAIN_POS.z - 1, 4.6);
 
   // 남쪽 날개 (+Z 방향, 도로면 y=-2.0부터 밀착) + 4층 수직 통유리 계단탑 + 최외곽 3층 반원형 벽돌 동
   const wingE = new THREE.Mesh(new THREE.BoxGeometry(9.5, 12.6, 17.0), brickMat);
@@ -1535,6 +1581,8 @@ function buildMainBuilding() {
     bldg.add(rw);
   });
   bldg.add(wingE, endTowerE, endTowerEGlass, endTowerEDoor, endRoofE, endApseE);
+  addColliderMesh(wingE, endTowerE);
+  addColliderCircle(MAIN_POS.x - 2, MAIN_POS.z + 20.6, 4.6);
 
   // 원형 코너 로툰다 + 실버 알루미늄 외장 + 글래스 커튼월 띠 + 상부 유리 돔
   const silverMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.32, roughness: 0.32 });
@@ -1559,6 +1607,7 @@ function buildMainBuilding() {
   );
   rotundaDome.position.set(-1.5, 11.4, -0.5);
   bldg.add(rotunda, rotundaSilver, rotundaGoldBand, rotundaGoldTop, rotundaGlass, rotundaDome);
+  addColliderCircle(MAIN_POS.x - 1.5, MAIN_POS.z - 0.5, 6.4);
 
   // 본관 정면 중앙 2층 디미고 '@' 로고 엠블럼
   const logoPlane = new THREE.Mesh(
@@ -1589,6 +1638,7 @@ function buildMainBuilding() {
   courtyardLogo.rotation.x = -Math.PI / 2;
   courtyardLogo.position.set(7.6, 0.16, 7.6);
   bldg.add(terrace, courtyardLogo);
+  addWalkable(terrace);
 
   const curtainN = new THREE.Mesh(new THREE.BoxGeometry(13.0, 6.8, 0.35), curtainMat);
   curtainN.position.set(9.2, 6.6, 3.8);
@@ -1607,6 +1657,8 @@ function buildMainBuilding() {
   const col2 = col1.clone();
   col2.position.set(5.0, 2.1, 3.1);
   bldg.add(curtainN, curtainE, entranceGlass, canopy, col1, col2);
+  addColliderCircle(MAIN_POS.x + 2.5, MAIN_POS.z + 5.6, 0.35);
+  addColliderCircle(MAIN_POS.x + 5.0, MAIN_POS.z + 3.1, 0.35);
 
   // 외측면 및 1층 창문 띠
   [2.0, 5.4, 8.6].forEach((wy) => {
@@ -1806,6 +1858,9 @@ function buildITCenter() {
   itCanopy.position.set(-2.5, 3.2, 12.2);
 
   ext.add(apseL, apseLTop, apseR, apseRTop, itCanopy);
+  addColliderMesh(blockWLower, blockS, stairTower);
+  addColliderCircle(-8 - 6.5, -18 + 8.2, 4.65);
+  addColliderCircle(-8 + 9.6, -18 + 7.5, 4.65);
   clickableTargets.push(blockWLower, blockWUpper, blockS, apseL, apseR);
   group.add(ext);
 
@@ -1874,7 +1929,15 @@ function buildDormsAndSmartFarm() {
   // 남측 날개 서단(-X) 반원형 발코니 타워 (멀리서 찍은 사진 좌측 반영)
   const hBalconyTower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 13.5, 16), hTrim);
   hBalconyTower.position.set(-8.2, 6.75, 7);
-  hakbong.add(hCoreGlass, hClock, hBalconyTower);
+  const hPlinth = new THREE.Mesh(
+    new THREE.BoxGeometry(16.4, 2.3, 24.0),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
+  );
+  hPlinth.position.set(0, -1.15, 0);
+  hPlinth.receiveShadow = true;
+  hakbong.add(hPlinth, hCoreGlass, hClock, hBalconyTower);
+  addColliderMesh(hPlinth, hWingN, hWingS, hCore);
+  addColliderCircle(-46 - 8.2, 14 + 7, 3.3);
 
   clickableTargets.push(hWingN, hWingS, hCore);
 
@@ -1940,6 +2003,7 @@ function buildDormsAndSmartFarm() {
   wBody.castShadow = wBody.receiveShadow = true;
   wBody.userData = { focusKey: 'woojung' };
   clickableTargets.push(wBody);
+  addColliderMesh(wBody);
 
   [2.2, 5.2, 8.2, 11.0].forEach((wy) => {
     const band = new THREE.Mesh(new THREE.BoxGeometry(11.7, 1.2, 18.5), wWin);
@@ -1978,6 +2042,7 @@ function buildDormsAndSmartFarm() {
   );
   farmDeck.position.y = -2.25;
   farm.add(farmDeck);
+  addWalkable(farmDeck);
 
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xe0f2fe,
@@ -1992,6 +2057,7 @@ function buildDormsAndSmartFarm() {
   farmBody.position.y = 2.4;
   farmBody.userData = { focusKey: 'smartfarm' };
   clickableTargets.push(farmBody);
+  addColliderMesh(farmBody);
 
   const farmFrame = new THREE.Mesh(new THREE.BoxGeometry(20.1, 4.85, 22.1), frameMat);
   farmFrame.position.y = 2.4;
@@ -2025,12 +2091,335 @@ buildMainBuilding();
 buildITCenter();
 buildDormsAndSmartFarm();
 
+// 모든 정적 건물·문주·펜스의 월드 행렬 확정 후 AABB 충돌 박스 생성
+scene.updateMatrixWorld(true);
+colliderMeshes.forEach((m) => {
+  colliderBoxes.push(new THREE.Box3().setFromObject(m));
+});
+
 // ============================================================================
-// 6. 카메라 애니메이션, 층별 단면 전환, 검색, 주간/야간 조명 전환
+// 5.5 정문 디미고 여학생 캐릭터 & 지형 추종 이동 컨트롤러
+// ============================================================================
+const WALK = {
+  speed: 3.6,
+  run: 7.2,
+  radius: 0.38,
+  maxStepUp: 0.65,
+  maxDrop: 1.4,
+};
+
+const downRay = new THREE.Raycaster();
+const rayOrigin = new THREE.Vector3();
+const DOWN_DIR = new THREE.Vector3(0, -1, 0);
+
+function groundAt(x, z, fromY = null) {
+  if (typeof fromY === 'number') {
+    rayOrigin.set(x, fromY + 1.5, z);
+    downRay.far = 5.0;
+  } else {
+    rayOrigin.set(x, 30, z);
+    downRay.far = 40.0;
+  }
+  downRay.set(rayOrigin, DOWN_DIR);
+  const hits = downRay.intersectObjects(walkableMeshes, false);
+  return hits.length > 0 ? hits[0].point.y : null;
+}
+
+function blocked(x, z, y) {
+  for (const b of colliderBoxes) {
+    if (
+      x > b.min.x - WALK.radius &&
+      x < b.max.x + WALK.radius &&
+      z > b.min.z - WALK.radius &&
+      z < b.max.z + WALK.radius &&
+      y + 1.4 > b.min.y &&
+      y < b.max.y - 0.05
+    ) {
+      return true;
+    }
+  }
+  for (const c of colliderCircles) {
+    if (Math.hypot(x - c.x, z - c.z) < c.r + WALK.radius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function canStandAt(nx, nz, curY) {
+  const gy = groundAt(nx, nz, curY);
+  if (gy === null) return null;
+  if (gy - curY > WALK.maxStepUp || curY - gy > WALK.maxDrop) return null;
+  if (blocked(nx, nz, gy)) return null;
+  return gy;
+}
+
+function tryMove(pos, dx, dz) {
+  if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return false;
+
+  const bothY = canStandAt(pos.x + dx, pos.z + dz, pos.y);
+  if (bothY !== null) {
+    pos.set(pos.x + dx, bothY, pos.z + dz);
+    return true;
+  }
+
+  let moved = false;
+  if (Math.abs(dx) > 1e-6) {
+    const gx = canStandAt(pos.x + dx, pos.z, pos.y);
+    if (gx !== null) {
+      pos.set(pos.x + dx, gx, pos.z);
+      moved = true;
+    }
+  }
+  if (Math.abs(dz) > 1e-6) {
+    const gz = canStandAt(pos.x, pos.z + dz, pos.y);
+    if (gz !== null) {
+      pos.set(pos.x, gz, pos.z + dz);
+      moved = true;
+    }
+  }
+  return moved;
+}
+
+// 정문(x=-28, z=35.0) 바로 앞에 여학생 스폰
+const STUDENT_SPAWN = { x: -28, z: 36.2 };
+const spawnGroundY = groundAt(STUDENT_SPAWN.x, STUDENT_SPAWN.z) ?? 0.08;
+const playerPos = new THREE.Vector3(STUDENT_SPAWN.x, spawnGroundY, STUDENT_SPAWN.z);
+
+const student = createSchoolgirl({ grade: 1 });
+student.root.position.copy(playerPos);
+student.root.rotation.y = 0; // 초기에는 정문 정면(+Z)을 바라보고 서 있음
+scene.add(student.root);
+clickableTargets.push(...student.hitMeshes);
+
+// ============================================================================
+// 6. 카메라 애니메이션, 층별 단면 전환, 캐릭터 조작 모드, 주간/야간 조명 전환
 // ============================================================================
 let camAnim = null;
+let charMode = false;
+
+const keyState = new Set();
+const joyState = { active: false, pointerId: null, x: 0, y: 0 };
+let runLocked = false;
+let runHeld = false;
+let runDownTime = 0;
+
+const charModeBtn = document.getElementById('charModeBtn');
+const joystickEl = document.getElementById('joystick');
+const joystickKnobEl = document.getElementById('joystickKnob');
+const runBtnEl = document.getElementById('runBtn');
+const hudBottomHintEl = document.getElementById('hudBottomHint');
+
+const DEFAULT_HINT_TEXT =
+  '마우스 좌클릭 드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동 · 건물/캐릭터 클릭 또는 C키: 상세·조작';
+const CHAR_HINT_TEXT =
+  'WASD / 방향키: 이동 · Shift: 달리기 · 마우스 드래그: 시점 회전 · 휠: 줌 · C / ESC: 캐릭터 모드 종료';
+
+function clearCharacterInputs() {
+  keyState.clear();
+  joyState.active = false;
+  joyState.pointerId = null;
+  joyState.x = 0;
+  joyState.y = 0;
+  runHeld = false;
+  if (joystickKnobEl) joystickKnobEl.style.transform = 'translate(0px, 0px)';
+  if (runBtnEl) runBtnEl.classList.toggle('active', runLocked);
+}
+
+function enterCharMode() {
+  if (charMode) return;
+  charMode = true;
+  clearCharacterInputs();
+
+  // 단면 모드로 열려 있던 건물이 있으면 외관(EXT)으로 복원해 캠퍼스 보행 시 건물이 온전히 보이게 함
+  Object.keys(floorSystem).forEach((bKey) => {
+    if (floorSystem[bKey]?.activeFloor !== 'EXT') {
+      setBuildingFloor(bKey, 'EXT');
+    }
+  });
+
+  if (charModeBtn) {
+    charModeBtn.classList.add('active');
+    charModeBtn.setAttribute('aria-pressed', 'true');
+  }
+  if (joystickEl) joystickEl.classList.remove('hidden');
+  if (runBtnEl) runBtnEl.classList.remove('hidden');
+  if (hudBottomHintEl) hudBottomHintEl.textContent = CHAR_HINT_TEXT;
+
+  document.querySelectorAll('#buildingNav .nav-btn').forEach((b) => b.classList.remove('active'));
+  document.getElementById('inspectorSubtitle').textContent = '3인칭 캐릭터 자유 이동';
+  document.getElementById('inspectorTitle').textContent = '디미고 학생 (정문 ~ 캠퍼스 투어)';
+  document.getElementById('inspectorDesc').textContent =
+    'WASD·방향키(모바일은 좌측 조이스틱)로 정문 오르막길, 인조잔디구장 스탠드, 본관 대계단 등 캠퍼스 곳곳을 자유롭게 걸어보세요. Shift(달리기 버튼)로 달릴 수 있습니다.';
+  document.getElementById('floorSection').style.display = 'none';
+
+  if (window.innerWidth <= 820) {
+    setInspectorCollapsed(true);
+  }
+
+  controls.minDistance = 3.2;
+  controls.maxDistance = 38;
+
+  camAnim = {
+    startPos: camera.position.clone(),
+    endPos: new THREE.Vector3(playerPos.x, playerPos.y + 3.5, playerPos.z + 7.8),
+    startTarget: controls.target.clone(),
+    endTarget: new THREE.Vector3(playerPos.x, playerPos.y + 1.35, playerPos.z),
+    t: 0,
+  };
+}
+
+function exitCharMode({ skipFocus = false } = {}) {
+  if (!charMode) return;
+  charMode = false;
+  runLocked = false;
+  clearCharacterInputs();
+
+  if (charModeBtn) {
+    charModeBtn.classList.remove('active');
+    charModeBtn.setAttribute('aria-pressed', 'false');
+  }
+  if (joystickEl) joystickEl.classList.add('hidden');
+  if (runBtnEl) {
+    runBtnEl.classList.add('hidden');
+    runBtnEl.classList.remove('active');
+  }
+  if (hudBottomHintEl) hudBottomHintEl.textContent = DEFAULT_HINT_TEXT;
+
+  controls.minDistance = 12;
+  controls.maxDistance = 210;
+
+  if (!skipFocus) {
+    focusView('overview');
+  }
+}
+
+function toggleCharMode() {
+  if (charMode) exitCharMode();
+  else enterCharMode();
+}
+
+if (charModeBtn) {
+  charModeBtn.addEventListener('click', toggleCharMode);
+}
+
+// 키보드 입력 (입력창/드롭다운 포커스 중에는 무시)
+function isFormElementFocused() {
+  const tag = document.activeElement?.tagName;
+  return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+}
+
+window.addEventListener('keydown', (e) => {
+  if (isFormElementFocused()) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyC') {
+    e.preventDefault();
+    toggleCharMode();
+    return;
+  }
+  if (charMode && e.code === 'Escape') {
+    exitCharMode();
+    return;
+  }
+  if (!charMode) return;
+  if (
+    e.code === 'KeyW' ||
+    e.code === 'KeyA' ||
+    e.code === 'KeyS' ||
+    e.code === 'KeyD' ||
+    e.code === 'ArrowUp' ||
+    e.code === 'ArrowDown' ||
+    e.code === 'ArrowLeft' ||
+    e.code === 'ArrowRight' ||
+    e.code === 'ShiftLeft' ||
+    e.code === 'ShiftRight'
+  ) {
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+    keyState.add(e.code);
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keyState.delete(e.code);
+});
+
+window.addEventListener('blur', clearCharacterInputs);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearCharacterInputs();
+});
+
+// 모바일 가상 조이스틱 & 달리기 버튼
+if (joystickEl && joystickKnobEl) {
+  const MAX_JOY_R = 32;
+  const updateJoystickFromEvent = (e) => {
+    const rect = joystickEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, MAX_JOY_R);
+    const angle = Math.atan2(dy, dx);
+    const kx = Math.cos(angle) * clamped;
+    const ky = Math.sin(angle) * clamped;
+    joystickKnobEl.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+    joyState.x = kx / MAX_JOY_R;
+    joyState.y = -ky / MAX_JOY_R;
+  };
+
+  joystickEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    joystickEl.setPointerCapture(e.pointerId);
+    joyState.active = true;
+    joyState.pointerId = e.pointerId;
+    updateJoystickFromEvent(e);
+  });
+
+  joystickEl.addEventListener('pointermove', (e) => {
+    if (!joyState.active || e.pointerId !== joyState.pointerId) return;
+    e.stopPropagation();
+    updateJoystickFromEvent(e);
+  });
+
+  const endJoy = (e) => {
+    if (joyState.pointerId !== null && e.pointerId !== joyState.pointerId) return;
+    joyState.active = false;
+    joyState.pointerId = null;
+    joyState.x = 0;
+    joyState.y = 0;
+    joystickKnobEl.style.transform = 'translate(0px, 0px)';
+  };
+  joystickEl.addEventListener('pointerup', endJoy);
+  joystickEl.addEventListener('pointercancel', endJoy);
+  joystickEl.addEventListener('lostpointercapture', endJoy);
+}
+
+if (runBtnEl) {
+  runBtnEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    runHeld = true;
+    runDownTime = performance.now();
+    runBtnEl.classList.add('active');
+  });
+  const endRunTouch = (e) => {
+    e.stopPropagation();
+    const elapsed = performance.now() - runDownTime;
+    runHeld = false;
+    if (elapsed < 260) {
+      runLocked = !runLocked; // 짧게 탭하면 달리기 토글, 길게 누르면 홀드 달리기
+    }
+    runBtnEl.classList.toggle('active', runLocked);
+  };
+  runBtnEl.addEventListener('pointerup', endRunTouch);
+  runBtnEl.addEventListener('pointercancel', () => {
+    runHeld = false;
+    runBtnEl.classList.toggle('active', runLocked);
+  });
+}
 
 function focusView(key) {
+  if (charMode) {
+    exitCharMode({ skipFocus: true });
+  }
   const info = BUILDING_INFO[key] || BUILDING_INFO.overview;
   document.getElementById('inspectorTitle').textContent = info.title;
   document.getElementById('inspectorSubtitle').textContent = info.subtitle;
@@ -2282,8 +2671,14 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(clickableTargets, false);
-  if (hits.length > 0 && hits[0].object.userData.focusKey) {
-    focusView(hits[0].object.userData.focusKey);
+  if (hits.length > 0) {
+    if (hits[0].object.userData.isStudent) {
+      if (!charMode) enterCharMode();
+      return;
+    }
+    if (!charMode && hits[0].object.userData.focusKey) {
+      focusView(hits[0].object.userData.focusKey);
+    }
   }
 });
 
@@ -2297,9 +2692,87 @@ window.addEventListener('resize', () => {
   composer.setSize(w, h);
 });
 
+const clock = new THREE.Clock();
+const camForward = new THREE.Vector3();
+const camRight = new THREE.Vector3();
+const desiredTarget = new THREE.Vector3();
+const camDelta = new THREE.Vector3();
+
+function updateCharacterAndCamera(dt) {
+  let inX = 0;
+  let inY = 0;
+
+  if (charMode) {
+    if (keyState.has('KeyD') || keyState.has('ArrowRight')) inX += 1;
+    if (keyState.has('KeyA') || keyState.has('ArrowLeft')) inX -= 1;
+    if (keyState.has('KeyW') || keyState.has('ArrowUp')) inY += 1;
+    if (keyState.has('KeyS') || keyState.has('ArrowDown')) inY -= 1;
+
+    if (joyState.active) {
+      inX += joyState.x;
+      inY += joyState.y;
+    }
+  }
+
+  const inputLen = Math.hypot(inX, inY);
+  const moveStrength = Math.min(1, inputLen);
+  if (inputLen > 1) {
+    inX /= inputLen;
+    inY /= inputLen;
+  }
+
+  const isRunning =
+    charMode &&
+    (keyState.has('ShiftLeft') || keyState.has('ShiftRight') || runHeld || runLocked);
+
+  let actuallyMoved = false;
+  if (moveStrength > 0.02) {
+    camForward.subVectors(controls.target, camera.position);
+    camForward.y = 0;
+    if (camForward.lengthSq() < 1e-6) camForward.set(0, 0, -1);
+    camForward.normalize();
+    camRight.set(-camForward.z, 0, camForward.x);
+
+    const dirX = camForward.x * inY + camRight.x * inX;
+    const dirZ = camForward.z * inY + camRight.z * inX;
+    const stepSpeed = (isRunning ? WALK.run : WALK.speed) * moveStrength;
+
+    actuallyMoved = tryMove(playerPos, dirX * stepSpeed * dt, dirZ * stepSpeed * dt);
+    student.setYaw(Math.atan2(dirX, dirZ), dt);
+  }
+
+  // 계단·경사로 단차를 부드럽게 보간해 캐릭터와 추적 카메라의 수직 튀김 방지
+  student.root.position.x = playerPos.x;
+  student.root.position.z = playerPos.z;
+  student.root.position.y = THREE.MathUtils.lerp(
+    student.root.position.y,
+    playerPos.y,
+    Math.min(1, dt * 18)
+  );
+
+  student.update(dt, actuallyMoved ? moveStrength : 0, isRunning);
+
+  if (charMode) {
+    desiredTarget.set(playerPos.x, student.root.position.y + 1.35, playerPos.z);
+    if (camAnim) {
+      camDelta.subVectors(desiredTarget, camAnim.endTarget);
+      camAnim.endTarget.copy(desiredTarget);
+      camAnim.endPos.add(camDelta);
+    } else {
+      camDelta.subVectors(desiredTarget, controls.target);
+      camera.position.add(camDelta);
+      controls.target.copy(desiredTarget);
+    }
+  }
+}
+
 function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  updateCharacterAndCamera(dt);
+
   if (camAnim) {
-    camAnim.t = Math.min(1, camAnim.t + 0.045);
+    camAnim.t = Math.min(1, camAnim.t + Math.max(0.03, dt * 2.6));
     const ease = 1 - Math.pow(1 - camAnim.t, 3);
     camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
     controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
@@ -2310,3 +2783,56 @@ function animate() {
 }
 
 renderer.setAnimationLoop(animate);
+
+// ============================================================================
+// 7. 자체 검증 훅 (?selftest=1 호출 시 지형 스냅·경사로·계단·충돌 자동 검증)
+// ============================================================================
+if (new URLSearchParams(window.location.search).get('selftest') === '1') {
+  const checks = [];
+  const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
+
+  // 1) 정문 스폰 지면 높이 ≈ 0
+  const gSpawn = groundAt(STUDENT_SPAWN.x, STUDENT_SPAWN.z);
+  check('spawn-ground', gSpawn !== null && Math.abs(gSpawn) < 0.25, `y=${gSpawn?.toFixed(3)}`);
+
+  // 2) 오르막길 중간(z=16 -> y≈3.5~3.7) 및 상단(z=-3 -> y≈7.0~7.2)
+  const gMid = groundAt(-28, 16);
+  const gTop = groundAt(-28, -3);
+  check(
+    'uphill-ramp',
+    gMid !== null && gMid > 3.2 && gMid < 4.0 && gTop !== null && gTop > 6.8 && gTop < 7.3,
+    `mid=${gMid?.toFixed(2)}, top=${gTop?.toFixed(2)}`
+  );
+
+  // 3) 건물 벽 내부 및 지하체육관 벽면 충돌 차단 + 중앙도로(z=-3.5) 개방 확인
+  const bMain = blocked(MAIN_POS.x + 9, MAIN_POS.z - 1, 9.0);
+  const bMainRoadClear = blocked(-48, -3.5, 7.1); // 기존 본관 남측 날개가 침범하던 중앙도로가 완전히 비워졌는지 검증
+  const bItc = blocked(-14.5, -19.5, 7.0);
+  const bGym = blocked(2, 28, 0.05);
+  const bFieldTop = blocked(2, 15, 5.15); // 운동장 상부 잔디 위는 막히지 않아야 함
+  check(
+    'colliders',
+    bMain === true && bMainRoadClear === false && bItc === true && bGym === true && bFieldTop === false,
+    `main=${bMain}, roadClear=${!bMainRoadClear}, itc=${bItc}, gym=${bGym}, fieldTop=${bFieldTop}`
+  );
+
+  // 4) 상단 대지 남측 절벽(z=-1.2 너머 낙차 7m) 추락 방지
+  const cliffProbe = new THREE.Vector3(-20, 7.0, -1.35);
+  for (let i = 0; i < 8; i++) tryMove(cliffProbe, 0, 0.15);
+  check('cliff-guard', cliffProbe.y >= 6.9 && cliffProbe.z <= -1.15, `pos=(${cliffProbe.x.toFixed(2)}, ${cliffProbe.y.toFixed(2)}, ${cliffProbe.z.toFixed(2)})`);
+
+  // 5) 운동장(y≈5.15) -> 북측 스탠드 계단 5단 -> 상단 대지(y≈7.0) 연속 등반
+  const stairProbe = new THREE.Vector3(2, groundAt(2, 2.2) ?? 5.13, 2.2);
+  for (let i = 0; i < 45; i++) tryMove(stairProbe, 0, -0.12);
+  check('bleacher-stairs-5', stairProbe.y >= 6.95 && stairProbe.z <= -2.0, `endY=${stairProbe.y.toFixed(2)}, endZ=${stairProbe.z.toFixed(2)}`);
+
+  // 6) 상단 대지(y=7.0) -> 본관 45도 대계단 10단 -> 안마당 테라스(y≈9.14) 연속 등반
+  const grandProbe = new THREE.Vector3(MAIN_POS.x + 15.8, 7.0, MAIN_POS.z + 15.8);
+  for (let i = 0; i < 60; i++) tryMove(grandProbe, -0.10, -0.10);
+  check('main-grand-stairs-10', grandProbe.y >= 9.0, `endY=${grandProbe.y.toFixed(2)}`);
+
+  const allPassed = checks.every((c) => c.ok);
+  window.__selftest = { allPassed, checks };
+  document.title = `${allPassed ? '[SELFTEST PASS]' : '[SELFTEST FAIL]'} 디미고 3D 캠퍼스`;
+  console.log('[Campus3D Selftest]', window.__selftest);
+}
