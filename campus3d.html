@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>디미고 3D 캠퍼스 &amp; 평면도 맵</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.86);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .hud-card {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-bar h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-bar p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: rgba(30, 41, 59, 0.9);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 6px 10px;
+      font-size: 12px;
+      width: 210px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-results {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      width: 290px;
+      max-height: 260px;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px;
+      display: none;
+      z-index: 30;
+    }
+    .search-results.open { display: block; }
+    .search-item {
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .search-item:hover { background: rgba(56, 189, 248, 0.16); }
+    .search-item small { color: var(--muted); font-size: 11px; }
+
+    /* Left Building Nav */
+    .hud-left {
+      position: fixed;
+      top: 84px;
+      left: 14px;
+      width: 224px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+    }
+    .nav-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(148, 163, 184, 0.12); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .nav-badge {
+      font-size: 10px;
+      color: var(--muted);
+      background: rgba(148, 163, 184, 0.12);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+
+    /* Right Floor & Info Panel */
+    .hud-right {
+      position: fixed;
+      top: 84px;
+      right: 14px;
+      width: 280px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+    }
+    .floor-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .room-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .room-pill {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .room-pill:hover, .room-pill.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.22);
+      color: #fff;
+    }
+    .info-desc {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin-top: 6px;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    /* Bottom hint */
+    .hud-bottom {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 6px 14px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 820px) {
+      .hud-left { display: none; }
+      .hud-right { width: 220px; }
+      .hud-bottom { display: none; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <header class="hud-top">
+    <div class="hud-card brand-bar">
+      <a href="index.html" class="btn">← 공유 보드</a>
+      <div>
+        <h1>한국디지털미디어고등학교 3D 캠퍼스 &amp; 평면도</h1>
+        <p>OT 자료집 건물 배치(드론 전경) · 본관동(B1~3F) · 정보기술문화센터(1~5F) 기반</p>
+      </div>
+    </div>
+
+    <div class="hud-card controls-bar" style="position: relative;">
+      <input type="text" id="roomSearch" class="search-input" placeholder="실·건물 검색 (예: 디미온, 1-2반, 매점)" autocomplete="off" />
+      <div id="searchResults" class="search-results"></div>
+      <button class="btn active" data-time="day">주간</button>
+      <button class="btn" data-time="sunset">노을</button>
+      <button class="btn" data-time="night">야자(야간)</button>
+      <button class="btn" id="toggleLabelsBtn">라벨 ON</button>
+    </div>
+  </header>
+
+  <aside class="hud-left">
+    <div class="hud-card">
+      <div class="nav-title">캠퍼스 구역 바로가기</div>
+      <div class="nav-list" id="buildingNav">
+        <button class="nav-btn active" data-focus="overview"><span>전체 전경 (드론 뷰)</span><span class="nav-badge">ALL</span></button>
+        <button class="nav-btn" data-focus="main"><span>본관동</span><span class="nav-badge">B1~3F</span></button>
+        <button class="nav-btn" data-focus="itcenter"><span>정보기술문화센터</span><span class="nav-badge">1~5F</span></button>
+        <button class="nav-btn" data-focus="hakbong"><span>학봉관 (남 생활관)</span><span class="nav-badge">96실</span></button>
+        <button class="nav-btn" data-focus="woojung"><span>우정학사 (여 생활관)</span><span class="nav-badge">50실</span></button>
+        <button class="nav-btn" data-focus="field"><span>인조잔디구장 / 지하 체육관</span><span class="nav-badge">15실</span></button>
+        <button class="nav-btn" data-focus="smartfarm"><span>스마트팜 (첨단유리온실)</span><span class="nav-badge">9실</span></button>
+        <button class="nav-btn" data-focus="cosmos"><span>농구장 · 텃밭 · 코스모스동산</span><span class="nav-badge">야외</span></button>
+      </div>
+    </div>
+  </aside>
+
+  <aside class="hud-right">
+    <div class="hud-card" id="inspectorCard">
+      <div class="nav-title" id="inspectorSubtitle">캠퍼스 안내</div>
+      <h2 id="inspectorTitle" style="font-size:15px; font-weight:700;">전체 캠퍼스 (광덕산 자락)</h2>
+      <p class="info-desc" id="inspectorDesc">
+        본관·정보기술문화센터·학봉관·우정학사·인조잔디구장(지하 체육관)·스마트팜을 3D로 둘러보세요. 본관과 정보기술문화센터를 선택하면 층별 평면도 단면을 확인할 수 있습니다.
+      </p>
+
+      <div id="floorSection" style="margin-top:12px; display:none;">
+        <div class="nav-title">층별 평면도 단면 보기</div>
+        <div class="floor-tabs" id="floorTabs"></div>
+        <div class="room-pills" id="roomPills"></div>
+      </div>
+
+      <div style="margin-top:12px; border-top:1px solid rgba(148,163,184,0.16); padding-top:8px;">
+        <div class="nav-title">공간 범례</div>
+        <div class="legend-row"><span class="swatch" style="background:#93c5fd;"></span> 교실 (1~3학년)</div>
+        <div class="legend-row"><span class="swatch" style="background:#a78bfa;"></span> IT·NCS 실습실 / 특별실</div>
+        <div class="legend-row"><span class="swatch" style="background:#fbbf24;"></span> 교무·행정·지원실</div>
+        <div class="legend-row"><span class="swatch" style="background:#34d399;"></span> 도서관·열람실·휴게·편의</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="hud-card hud-bottom">
+    마우스 좌클릭 드래그: 회전 · 휠: 확대/축소 · 우클릭 드래그: 이동 · 건물/실 클릭: 상세 보기
+  </div>
+
+  <script type="module" src="campus3d.js"></script>
+</body>
+</html>

@@ -1,0 +1,1601 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ============================================================================
+// 1. 캠퍼스 & 평면도 데이터 (OT 자료집 건물 배치도 + 본관/정보기술문화센터 평면도)
+// ============================================================================
+const ROOM_COLORS = {
+  class: 0x60a5fa,   // 교실
+  lab: 0xa78bfa,     // IT·NCS 실습실 / 특별실
+  office: 0xfbbf24,  // 교무·행정·지원실
+  amenity: 0x34d399, // 도서관·열람실·휴게·매점·대강당
+  service: 0x94a3b8, // 화장실·계단·기계실·탈의실
+};
+
+const BUILDING_INFO = {
+  overview: {
+    title: '전체 캠퍼스 (광덕산 자락)',
+    subtitle: '캠퍼스 전체 전경 (고저차 반영)',
+    desc: '정문(하단 도로·주차장)에서 오르막길을 따라 본관·정보기술문화센터(상단 대지)로 올라가는 지형입니다. 인조잔디구장 아래(지하 1층)에 체육관이 위치합니다.',
+    camPos: [-10, 72, 92],
+    target: [0, 4, -2],
+  },
+  main: {
+    title: '본관동 (B1F ~ 3F + 옥상 골프연습장)',
+    subtitle: '본관동 · 총 52실 (상단 대지)',
+    desc: '정문 오르막길 최상단 북서쪽에 위치합니다. 원형 코너 로툰다와 남동쪽 사선 대계단 출입구, (옥상) 골프연습장이 특징입니다.',
+    camPos: [-32, 39, 16],
+    target: [-42, 9, -16],
+  },
+  itcenter: {
+    title: '정보기술문화센터 (1F ~ 5F 대강당)',
+    subtitle: '정보기술문화센터 · 총 27실 (상단 대지)',
+    desc: '본관 동쪽에 위치하며 정면 출입구가 남쪽 인조잔디구장을 향합니다. 1층 시청각실·제2교무실·매점·휴머노이드실, 2층 3학년 교실·음악실, 3층 열람실, 4~5층 대강당으로 구성됩니다.',
+    camPos: [-4, 39, 18],
+    target: [-8, 11, -18],
+  },
+  hakbong: {
+    title: '학봉관 (남학생 생활관)',
+    subtitle: '제1생활관 · 총 96실',
+    desc: '정문에서 본관으로 올라가는 오르막길 서쪽 옆에 위치하며 숙실 73실, 독서실 3실, 미술실, 샤워실 8실 등을 갖추고 있습니다.',
+    camPos: [-46, 28, 48],
+    target: [-46, 8, 14],
+  },
+  woojung: {
+    title: '우정학사 (여학생 생활관)',
+    subtitle: '제2생활관 · 총 50실',
+    desc: '캠퍼스 북동쪽 끝에 남북 방향으로 길게 배치된 4층 건물로 숙실 33실, 세면실·샤워실·휴게실 등을 갖추고 있으며, 서쪽 옆에 텃밭·코스모스동산·주차장이 있습니다.',
+    camPos: [28, 29, -4],
+    target: [47, 10, -21],
+  },
+  field: {
+    title: '인조잔디구장 & 지하 1층 체육관',
+    subtitle: '지상 인조잔디구장 / 지하 1층 체육관 (15실)',
+    desc: '정문 앞 주차장 바로 위(지하 1층)에 종합경기장·헬스장·요가댄스실·스쿼시실(2)·탁구장·당구장이 있고, 그 상부(지상)에 인조잔디구장이 펼쳐져 있습니다.',
+    camPos: [0, 24, 58],
+    target: [2, 4, 16],
+  },
+  smartfarm: {
+    title: '스마트팜 (첨단유리온실)',
+    subtitle: '스마트팜 · 총 9실',
+    desc: '인조잔디구장 동쪽에 위치한 첨단 유리온실로 환경제어실(1), 재배실(3), 양액실·보일러실(1), 전기실(1) 등으로 구성됩니다.',
+    camPos: [48, 27, 46],
+    target: [46, 8, 14],
+  },
+  cosmos: {
+    title: '농구장·족구장 · 텃밭 · 코스모스동산',
+    subtitle: '야외 체육·휴식 공간',
+    desc: '정보기술문화센터와 우정학사 사이에 농구장·족구장, 코스모스동산, 텃밭이 나란히 배치되어 있습니다.',
+    camPos: [22, 31, 14],
+    target: [22, 6, -16],
+  },
+};
+
+// 본관동 평면도 (로컬 좌표: 원점 = 본관 원형 코너 중심)
+// 좌측 상단 날개(-X -> -Z 방향) / 하단 날개(+X 방향)
+const MAIN_FLOORS = {
+  B1: {
+    label: '지하 1층',
+    y: -3.2,
+    rooms: [
+      { name: '물탱크', type: 'service', x: -5, z: -13, w: 6, d: 5 },
+      { name: '기계실·보일러실', type: 'service', x: 1, z: -13, w: 5.5, d: 5 },
+      { name: '전기배전실', type: 'service', x: 6.5, z: -13, w: 5, d: 4 },
+      { name: '휴게실', type: 'amenity', x: 0, z: -8, w: 4, d: 2.5 },
+      { name: '영양상담실', type: 'office', x: 1.5, z: 2.5, w: 3, d: 2.5 },
+      { name: '조리실 (1~3)', type: 'service', x: 9.5, z: -1.5, w: 11, d: 4 },
+      { name: '급식실 (식당 홀)', type: 'amenity', x: 10.5, z: 3, w: 14, d: 4.5 },
+      { name: '창고', type: 'service', x: 16.5, z: -1.5, w: 3, d: 3.5 },
+      { name: '화장실·계단', type: 'service', x: -5, z: -3, w: 4.5, d: 6 },
+    ],
+  },
+  '1F': {
+    label: '1층',
+    y: 0,
+    rooms: [
+      { name: '방송실', type: 'lab', x: -5.5, z: -16.5, w: 4.5, d: 3.5 },
+      { name: '비즈쿨실(교무회의실)', type: 'office', x: -5.5, z: -12.5, w: 4.5, d: 4 },
+      { name: '과학준비실', type: 'lab', x: -5.5, z: -8.8, w: 4.5, d: 3 },
+      { name: '과학실', type: 'lab', x: -5.5, z: -5, w: 4.5, d: 4.2 },
+      { name: '제1교무실', type: 'office', x: -0.5, z: -10.5, w: 4.5, d: 11 },
+      { name: '교육행정실', type: 'office', x: 3.5, z: -0.5, w: 4.5, d: 4 },
+      { name: '교장실', type: 'office', x: 8, z: -0.5, w: 4.2, d: 4 },
+      { name: '시설관리사무실', type: 'office', x: 12.2, z: -0.5, w: 4, d: 4 },
+      { name: '교무서고', type: 'service', x: 2.2, z: 3.8, w: 2.5, d: 3 },
+      { name: '보건실·안정실', type: 'office', x: 5.5, z: 3.8, w: 4.2, d: 3 },
+      { name: '도서관 (디미온)', type: 'amenity', x: 11.2, z: 3.8, w: 6.8, d: 3.4 },
+      { name: '인쇄실', type: 'service', x: 16.2, z: 3.8, w: 3, d: 3 },
+      { name: '화장실·계단', type: 'service', x: -4.5, z: 1, w: 4, d: 5 },
+    ],
+  },
+  '2F': {
+    label: '2층',
+    y: 3.4,
+    rooms: [
+      { name: 'Wee 클래스', type: 'office', x: -5.5, z: -16.8, w: 4.5, d: 3 },
+      { name: 'NCS회계실무실습실', type: 'lab', x: -5.5, z: -13.2, w: 4.5, d: 3.8 },
+      { name: 'NCS정보보호관리실습실', type: 'lab', x: -5.5, z: -9.2, w: 4.5, d: 3.8 },
+      { name: '교구관리실·서버룸', type: 'service', x: -5.5, z: -5.2, w: 4.5, d: 3.8 },
+      { name: '2-6반', type: 'class', x: -0.5, z: -15, w: 4.5, d: 4.2 },
+      { name: '2-5반', type: 'class', x: -0.5, z: -10.5, w: 4.5, d: 4.2 },
+      { name: '2-2반', type: 'class', x: -0.5, z: -6, w: 4.5, d: 4.2 },
+      { name: '2-1반', type: 'class', x: 4.5, z: -0.5, w: 4.2, d: 4 },
+      { name: '2-3반', type: 'class', x: 9, z: -0.5, w: 4.2, d: 4 },
+      { name: '2-4반', type: 'class', x: 13.5, z: -0.5, w: 4.2, d: 4 },
+      { name: '203호', type: 'class', x: 4.5, z: 3.8, w: 4.2, d: 3.2 },
+      { name: '202호(방과후교실)', type: 'class', x: 9, z: 3.8, w: 4.2, d: 3.2 },
+      { name: '201호(방과후교실)', type: 'class', x: 13.5, z: 3.8, w: 4.2, d: 3.2 },
+      { name: '법인사무실', type: 'office', x: 17.2, z: 1.6, w: 2.8, d: 6.5 },
+      { name: '화장실·계단', type: 'service', x: -4.5, z: 1, w: 4, d: 5 },
+    ],
+  },
+  '3F': {
+    label: '3층',
+    y: 6.8,
+    rooms: [
+      { name: '여학생 탈의실', type: 'service', x: -5.5, z: -16.8, w: 4.5, d: 2.6 },
+      { name: '1-2반', type: 'class', x: -5.5, z: -13.5, w: 4.5, d: 3.8 },
+      { name: '306호·307호', type: 'class', x: -5.5, z: -9.5, w: 4.5, d: 3.8 },
+      { name: '구 샤워실·상담실', type: 'office', x: -5.5, z: -5.2, w: 4.5, d: 4 },
+      { name: '1-6반', type: 'class', x: -0.5, z: -14.2, w: 4.5, d: 4.2 },
+      { name: '1-5반', type: 'class', x: -0.5, z: -9.8, w: 4.5, d: 4.2 },
+      { name: '제3교무실', type: 'office', x: -0.5, z: -5.5, w: 4.5, d: 4 },
+      { name: '1-1반', type: 'class', x: 2.5, z: 3.8, w: 4.2, d: 3.4 },
+      { name: '305호(방과후교실)', type: 'class', x: 4.5, z: -0.5, w: 4.2, d: 4 },
+      { name: '1-3반', type: 'class', x: 9, z: -0.5, w: 4.2, d: 4 },
+      { name: '1-4반', type: 'class', x: 13.5, z: -0.5, w: 4.2, d: 4 },
+      { name: '304호·303호(동아리)', type: 'lab', x: 7.5, z: 3.8, w: 4.5, d: 3.2 },
+      { name: '302호·301호(동아리)', type: 'lab', x: 12.2, z: 3.8, w: 4.5, d: 3.2 },
+      { name: '교복실·남학생 탈의실', type: 'service', x: 16.5, z: 3.8, w: 3.5, d: 3.2 },
+      { name: '화장실·계단', type: 'service', x: -4.5, z: 1, w: 4, d: 5 },
+    ],
+  },
+};
+
+// 정보기술문화센터 평면도 (로컬 좌표: 원점 = 중심부)
+const ITC_FLOORS = {
+  '1F': {
+    label: '1층',
+    y: 0,
+    rooms: [
+      { name: '시청각실', type: 'amenity', x: -10.5, z: -4, w: 6.5, d: 9 },
+      { name: 'NCS 사물인터넷 기획실습실', type: 'lab', x: -4.5, z: -3.5, w: 4.8, d: 7 },
+      { name: 'IT프로젝트실·기계실', type: 'lab', x: -4.5, z: 2.5, w: 4.8, d: 4 },
+      { name: '세미나실 (반원형)', type: 'amenity', x: 2.5, z: -6.5, w: 6, d: 5 },
+      { name: '제2교무실 (3학년부)', type: 'office', x: 2.5, z: 0.5, w: 6.5, d: 6 },
+      { name: '서버룸', type: 'service', x: 2.5, z: 6, w: 6.5, d: 4 },
+      { name: '휴머노이드실', type: 'lab', x: -2.5, z: 6, w: 3.2, d: 3.8 },
+      { name: '매점', type: 'amenity', x: -2.5, z: 10, w: 3.2, d: 3.6 },
+      { name: '야외 테라스', type: 'amenity', x: 3.5, z: 10.2, w: 5, d: 3.2 },
+      { name: '화장실·E/V', type: 'service', x: -0.5, z: 2.5, w: 2.5, d: 4.5 },
+    ],
+  },
+  '2F': {
+    label: '2층',
+    y: 3.6,
+    rooms: [
+      { name: '야외 테라스', type: 'amenity', x: -10, z: -6.5, w: 5.5, d: 4 },
+      { name: 'NCS방송콘텐츠제작실습실', type: 'lab', x: -10, z: -1, w: 5.5, d: 6 },
+      { name: '멀티미디어실', type: 'lab', x: -10, z: 5, w: 5.5, d: 5 },
+      { name: '3-6반', type: 'class', x: -4.2, z: -5.5, w: 4.5, d: 4.5 },
+      { name: '3-4반', type: 'class', x: -4.2, z: -0.5, w: 4.5, d: 4.5 },
+      { name: '3-2반', type: 'class', x: -4.2, z: 4.5, w: 4.5, d: 4.5 },
+      { name: 'KT실', type: 'lab', x: -9.5, z: 10, w: 5, d: 4 },
+      { name: '3-1반', type: 'class', x: -3.5, z: 10, w: 4.8, d: 4.2 },
+      { name: '3-3반', type: 'class', x: 2, z: 10, w: 4.8, d: 4.2 },
+      { name: '3-5반', type: 'class', x: 2, z: 5, w: 4.8, d: 4.5 },
+      { name: '음악실 (반원형)', type: 'amenity', x: 7.5, z: 7.5, w: 5, d: 7 },
+      { name: '화장실·E/V', type: 'service', x: -0.5, z: 4.5, w: 2.8, d: 5 },
+    ],
+  },
+  '3F': {
+    label: '3층',
+    y: 7.2,
+    rooms: [
+      { name: '열람실', type: 'amenity', x: -7.5, z: -2.5, w: 11, d: 11 },
+      { name: '야외 테라스', type: 'amenity', x: -9.5, z: 9.5, w: 5, d: 4.5 },
+      { name: '관리실', type: 'office', x: -3.5, z: 9.5, w: 4.5, d: 4.5 },
+      { name: 'NCS애니메이션콘텐츠제작실습실', type: 'lab', x: 2.2, z: 9.5, w: 5.5, d: 4.5 },
+      { name: 'NCS데이터베이스프로그래밍실습실', type: 'lab', x: 2.2, z: 4.2, w: 5.5, d: 4.5 },
+      { name: '테라스 (미개방)', type: 'service', x: 7.5, z: 7, w: 4.5, d: 6.5 },
+      { name: '화장실·E/V', type: 'service', x: -0.5, z: 4.2, w: 2.8, d: 5 },
+    ],
+  },
+  '4F': {
+    label: '4층 대강당',
+    y: 10.8,
+    rooms: [
+      { name: '대강당 무대', type: 'amenity', x: -10.5, z: -2.5, w: 4.5, d: 9 },
+      { name: '대강당 관람석', type: 'amenity', x: -4.2, z: -2.5, w: 7.5, d: 9 },
+      { name: '영사실', type: 'lab', x: 1, z: -2.5, w: 2.4, d: 4 },
+      { name: '테라스 (미개방)', type: 'service', x: 5.5, z: 6, w: 7, d: 7 },
+      { name: '화장실·E/V', type: 'service', x: 2.2, z: 2.5, w: 3, d: 5 },
+    ],
+  },
+  '5F': {
+    label: '5층 관람석',
+    y: 14.4,
+    rooms: [
+      { name: '5층 상부 관람석 (대강당 발코니)', type: 'amenity', x: 0.5, z: -2.5, w: 4, d: 8.5 },
+    ],
+  },
+};
+
+// ============================================================================
+// 2.5 지하 체육관 / 학봉관 / 우정학사 내부 평면도 데이터
+// ============================================================================
+const GYM_FLOORS = {
+  B1: {
+    label: '지하 1층 체육관 내부',
+    y: 0.1,
+    rooms: [
+      { name: '종합경기장 (실내 코트)', type: 'amenity', furn: 'gym_court', x: -4, z: 0, w: 26, d: 18 },
+      { name: '스쿼시실 1·2', type: 'lab', furn: 'squash', x: 14, z: -6, w: 8, d: 8 },
+      { name: '탁구장', type: 'lab', furn: 'pingpong', x: 14, z: 4, w: 8, d: 8 },
+      { name: '당구장', type: 'lab', furn: 'billiard', x: 22.5, z: 4, w: 7, d: 8 },
+      { name: '헬스장', type: 'lab', furn: 'fitness', x: 22.5, z: -6, w: 7, d: 8 },
+      { name: '요가댄스실', type: 'amenity', x: -21, z: -6, w: 7, d: 8 },
+      { name: '다목적실·운동기구실', type: 'service', x: -21, z: 4, w: 7, d: 8 },
+      { name: '선수대기실·샤워실·관리실', type: 'service', x: -4, z: 12, w: 26, d: 4.5 },
+    ],
+  },
+};
+
+const HAKBONG_FLOORS = {
+  TYP: {
+    label: '기준층 내부 (6인실·독서실)',
+    y: 2.4,
+    rooms: [
+      { name: '남학생 숙실 (6인실 × 다수)', type: 'class', furn: 'dorm', x: -7, z: -3.5, w: 8.5, d: 7.5 },
+      { name: '남학생 숙실 (6인실)', type: 'class', furn: 'dorm', x: -7, z: 4.5, w: 8.5, d: 7.5 },
+      { name: '독서실 (3실 중 1실)', type: 'amenity', furn: 'library', x: 7, z: -3.5, w: 8.5, d: 7.5 },
+      { name: '휴게실·미술실', type: 'amenity', furn: 'cafeteria', x: 7, z: 4.5, w: 8.5, d: 7.5 },
+      { name: '중앙 계단·샤워실(8)·관리실', type: 'service', x: 0, z: 0, w: 4.5, d: 10 },
+    ],
+  },
+};
+
+const WOOJUNG_FLOORS = {
+  TYP: {
+    label: '기준층 내부 (6인실·휴게실)',
+    y: 5.2,
+    rooms: [
+      { name: '여학생 숙실 (6인실 A)', type: 'class', furn: 'dorm', x: 0, z: -6.5, w: 10, d: 6.5 },
+      { name: '여학생 숙실 (6인실 B)', type: 'class', furn: 'dorm', x: 0, z: 0.5, w: 10, d: 6.5 },
+      { name: '휴게실·세면실·샤워실', type: 'amenity', furn: 'cafeteria', x: 0, z: 7.2, w: 10, d: 5.5 },
+    ],
+  },
+};
+
+// ============================================================================
+// 2. Three.js 씬 초기화
+// ============================================================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ec5e8);
+scene.fog = new THREE.FogExp2(0x9ec5e8, 0.0026);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 600);
+camera.position.set(...BUILDING_INFO.overview.camPos);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+container.appendChild(renderer.domElement);
+
+// PMREM 환경 반사광 (유리·금속·건축 재질 입체감 향상)
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envTexture;
+scene.environmentIntensity = 0.45;
+
+// Post-Processing (MSAA RenderTarget + UnrealBloom + OutputPass)
+const composer = new EffectComposer(
+  renderer,
+  new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+    type: THREE.HalfFloatType,
+    samples: 4,
+  })
+);
+composer.setSize(window.innerWidth, window.innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.12,
+  0.4,
+  0.92
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
+controls.minDistance = 12;
+controls.maxDistance = 210;
+controls.target.set(...BUILDING_INFO.overview.target);
+
+// 조명
+const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x4b5563, 0.9);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
+sunLight.position.set(55, 85, 50);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 250;
+sunLight.shadow.camera.left = -95;
+sunLight.shadow.camera.right = 95;
+sunLight.shadow.camera.top = 95;
+sunLight.shadow.camera.bottom = -95;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// ============================================================================
+// 3. 공용 유틸 (텍스트 스프라이트 라벨, 텍스처 생성)
+// ============================================================================
+const allLabels = [];
+const clickableTargets = [];
+const windowMaterials = [];
+let labelsVisible = true;
+
+function createLabelSprite(text, bgColor = 'rgba(15,23,42,0.82)', textColor = '#f8fafc', scale = 1) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 26px Pretendard, sans-serif';
+  const paddingX = 18;
+  const textWidth = ctx.measureText(text).width;
+  canvas.width = Math.ceil(textWidth + paddingX * 2);
+  canvas.height = 48;
+
+  ctx.fillStyle = bgColor;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 12);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.font = 'bold 26px Pretendard, sans-serif';
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set((canvas.width / 22) * scale, (canvas.height / 22) * scale, 1);
+  sprite.renderOrder = 10;
+  allLabels.push(sprite);
+  return sprite;
+}
+
+function createTurfTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // 잔디 스트라이프
+  const stripes = 14;
+  const sw = canvas.width / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#2f855a' : '#277950';
+    ctx.fillRect(i * sw, 0, sw + 1, canvas.height);
+  }
+
+  // 트랙 외곽 여백
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = 5;
+  const m = 42;
+  ctx.strokeRect(m, m, canvas.width - m * 2, canvas.height - m * 2);
+
+  // 하프라인 & 센터 서클
+  ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, m);
+  ctx.lineTo(canvas.width / 2, canvas.height - m);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(canvas.width / 2, canvas.height / 2, 62, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 페널티 박스
+  ctx.strokeRect(m, canvas.height / 2 - 110, 95, 220);
+  ctx.strokeRect(canvas.width - m - 95, canvas.height / 2 - 110, 95, 220);
+  ctx.strokeRect(m, canvas.height / 2 - 50, 36, 100);
+  ctx.strokeRect(canvas.width - m - 36, canvas.height / 2 - 50, 36, 100);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWindowMat(baseColor = 0x38bdf8) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: baseColor,
+    roughness: 0.12,
+    metalness: 0.25,
+    reflectivity: 0.9,
+    clearcoat: 0.6,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+  });
+  windowMaterials.push(mat);
+  return mat;
+}
+
+function createBrickTexture(baseHex = '#9c4a3b', mortarHex = '#7c382c') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = mortarHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const rowH = 16;
+  const colW = 32;
+  for (let y = 0; y < 256; y += rowH) {
+    const offset = ((y / rowH) % 2) * (colW / 2);
+    for (let x = -colW; x < 256 + colW; x += colW) {
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(x + offset + 1, y + 1, colW - 2, rowH - 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      if ((x + y) % 3 === 0) ctx.fillRect(x + offset + 1, y + 1, colW - 2, rowH - 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+function createPanelTexture(baseHex = '#d6d3d1', lineHex = '#94a3b8') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = lineHex;
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 256; i += 64) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+const sharedBrickTex = createBrickTexture('#9c4a3b', '#753328');
+const sharedHakbongBrickTex = createBrickTexture('#8c3b32', '#682923');
+const sharedPanelTex = createPanelTexture('#d6d3d1', '#a8a29e');
+const sharedWoojungTex = createPanelTexture('#cbd5e1', '#94a3b8');
+
+// ============================================================================
+// 4. 지형, 광덕산 자락, 도로, 교문, 운동장, 야외 시설
+// ============================================================================
+function buildEnvironment() {
+  // 대지
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(340, 260),
+    new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.95 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.05;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // 아스팔트 캠퍼스 하단 전면부 (정문·지하 체육관 앞 주차장 레벨: y=0)
+  const lowerPlaza = new THREE.Mesh(
+    new THREE.BoxGeometry(170, 0.1, 20),
+    new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.9 })
+  );
+  lowerPlaza.position.set(2, 0, 35);
+  lowerPlaza.receiveShadow = true;
+  scene.add(lowerPlaza);
+
+  // 상단 캠퍼스 대지 (본관·정보기술문화센터·농구장·우정학사 레벨: y=5.0)
+  const upperTerrace = new THREE.Mesh(
+    new THREE.BoxGeometry(142, 5.0, 44),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
+  );
+  upperTerrace.position.set(4, 2.5, -18);
+  upperTerrace.receiveShadow = true;
+  scene.add(upperTerrace);
+
+  // 남측 전면 도로 & 체육관 앞 주차장 구획선 (y=0.05)
+  const frontRoad = new THREE.Mesh(
+    new THREE.BoxGeometry(200, 0.12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.9 })
+  );
+  frontRoad.position.set(0, 0.02, 41);
+  frontRoad.receiveShadow = true;
+  scene.add(frontRoad);
+
+  // 체육관 앞 주차장(하단 y=0) 및 우정학사 서측 주차장(상단 y=5.0)
+  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  for (let px = -20; px <= 26; px += 3.2) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3.6), stripeMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(px, 0.08, 32.8);
+    scene.add(line);
+  }
+  const parkLbl = createLabelSprite('체육관 앞 주차장', 'rgba(30,41,59,0.88)', '#e2e8f0', 0.78);
+  parkLbl.position.set(3, 2.4, 33.5);
+  scene.add(parkLbl);
+
+  for (let px = 22; px <= 39; px += 2.8) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3.4), stripeMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(px, 5.06, -28.5);
+    scene.add(line);
+  }
+
+  // 중앙 동서 캠퍼스 도로 (상단 y=5.0)
+  const midRoad = new THREE.Mesh(
+    new THREE.BoxGeometry(126, 0.12, 4.5),
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
+  );
+  midRoad.position.set(2, 5.03, -3.5);
+  midRoad.receiveShadow = true;
+  scene.add(midRoad);
+
+  // 정문 -> 본관동 오르막길 (z=34.5, y=0 -> z=-2.5, y=5.0 경사 램프)
+  const rampLen = Math.hypot(37, 5.0);
+  const rampAngle = Math.atan2(5.0, 37);
+  const uphillRoad = new THREE.Mesh(
+    new THREE.BoxGeometry(6.2, 0.35, rampLen),
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 })
+  );
+  uphillRoad.position.set(-28, 2.5, 16);
+  uphillRoad.rotation.x = rampAngle;
+  uphillRoad.receiveShadow = true;
+  scene.add(uphillRoad);
+  const uphillLbl = createLabelSprite('본관동 오르막길', 'rgba(30,41,59,0.85)', '#fde68a', 0.72);
+  uphillLbl.position.set(-28, 5.2, 16);
+  scene.add(uphillLbl);
+
+  // 광덕산 자락 (북측 산지 언덕 + 숲)
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.95 });
+  const hills = [
+    [-65, 16, -64, 58, 34, 42],
+    [-10, 22, -72, 74, 44, 48],
+    [48, 18, -68, 66, 38, 44],
+    [-88, 12, -25, 36, 24, 56],
+    [92, 10, -28, 36, 20, 52],
+  ];
+  for (const [x, y, z, rx, ry, rz] of hills) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), hillMat);
+    hill.scale.set(rx, ry, rz);
+    hill.position.set(x, y - ry * 0.45, z);
+    hill.receiveShadow = true;
+    scene.add(hill);
+  }
+
+  // 나무 배치
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+  const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2f6e2b, roughness: 0.85 });
+  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3f8236, roughness: 0.85 });
+  const treeCoords = [
+    [-75, -28], [-65, -36], [-52, -38], [-38, -40], [-22, -40], [-8, -38], [12, -38], [26, -38],
+    [64, -36], [70, -24], [-72, 34], [-36, 34], [-18, 34], [42, 34], [68, 32], [-64, 14],
+  ];
+  treeCoords.forEach(([tx, tz], idx) => {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.2, 6), trunkMat);
+    trunk.position.y = 1.1;
+    trunk.castShadow = true;
+    const crown = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(2.1 + (idx % 3) * 0.4, 0),
+      idx % 2 === 0 ? leafMat1 : leafMat2
+    );
+    crown.position.y = 3.4;
+    crown.castShadow = true;
+    g.add(trunk, crown);
+    g.position.set(tx, 0, tz);
+    scene.add(g);
+  });
+
+  // 교문 (정문: 남측 인조잔디구장 서남단·학봉관 사이 진입로 / 후문: 서측 본관·학봉관 사이 진입로)
+  const makeGate = (x, z, labelText, rotY = 0) => {
+    const gate = new THREE.Group();
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 });
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.2, 1.1), pillarMat);
+    p1.position.set(-2.6, 1.6, 0);
+    const p2 = p1.clone();
+    p2.position.set(2.6, 1.6, 0);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.6, 1.2), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    beam.position.set(0, 3.3, 0);
+    p1.castShadow = p2.castShadow = beam.castShadow = true;
+    gate.add(p1, p2, beam);
+    const lbl = createLabelSprite(labelText, 'rgba(30,41,59,0.9)', '#fde047', 0.85);
+    lbl.position.set(0, 5.2, 0);
+    gate.add(lbl);
+    gate.position.set(x, 0, z);
+    gate.rotation.y = rotY;
+    scene.add(gate);
+  };
+  makeGate(-28, 35.0, '교문 (정문)', 0);
+  makeGate(-60, -2.5, '교문 (후문)', Math.PI / 2);
+  // 후문은 상단 도로 레벨(y=5.0)
+  scene.children[scene.children.length - 1].position.y = 5.0;
+
+  // (지상 y=5.0) 인조잔디구장 / (지하 1층 y=0~5.0) 체육관
+  const fieldGroup = new THREE.Group();
+  fieldGroup.position.set(2, 0, 15);
+
+  // 지하 1층 체육관 외벽(주차장 쪽 전면 창/출입구 포함)
+  const gymMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 });
+  const gymBody = new THREE.Mesh(new THREE.BoxGeometry(54, 4.9, 30), gymMat);
+  gymBody.position.y = 2.45;
+  gymBody.castShadow = gymBody.receiveShadow = true;
+  fieldGroup.add(gymBody);
+
+  // 주차장 방면(남측) 지하 체육관 유리창 띠 & 입구
+  const gymWin = makeWindowMat(0x7dd3fc);
+  const gymGlassBand = new THREE.Mesh(new THREE.BoxGeometry(44, 1.8, 0.3), gymWin);
+  gymGlassBand.position.set(0, 2.8, 15.05);
+  fieldGroup.add(gymGlassBand);
+
+  const track = new THREE.Mesh(
+    new THREE.BoxGeometry(56, 0.22, 32),
+    new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.85 })
+  );
+  track.position.y = 5.02;
+  track.receiveShadow = true;
+  fieldGroup.add(track);
+
+  const turf = new THREE.Mesh(
+    new THREE.PlaneGeometry(50, 26),
+    new THREE.MeshStandardMaterial({ map: createTurfTexture(), roughness: 0.85 })
+  );
+  turf.rotation.x = -Math.PI / 2;
+  turf.position.y = 5.15;
+  turf.receiveShadow = true;
+  fieldGroup.add(turf);
+
+  // 골대 2개 (y=5.15 기준)
+  const goalMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  [-22.8, 22.8].forEach((gx) => {
+    const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 5), goalMat);
+    crossbar.position.set(gx, 7.35, 0);
+    const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.2, 0.16), goalMat);
+    post1.position.set(gx, 6.25, -2.5);
+    const post2 = post1.clone();
+    post2.position.set(gx, 6.25, 2.5);
+    fieldGroup.add(crossbar, post1, post2);
+  });
+
+  const fieldLbl = createLabelSprite('(지상) 인조잔디구장', 'rgba(20,83,45,0.88)', '#ecfdf5', 0.95);
+  fieldLbl.position.set(0, 9.2, 0);
+  const gymLbl = createLabelSprite('(지하 1층) 실내 체육관 · 스쿼시 · 헬스', 'rgba(15,23,42,0.9)', '#bae6fd', 0.85);
+  gymLbl.position.set(0, 3.2, 16.5);
+  fieldGroup.add(fieldLbl, gymLbl);
+  gymBody.userData = { focusKey: 'field' };
+  track.userData = { focusKey: 'field' };
+  turf.userData = { focusKey: 'field' };
+  clickableTargets.push(gymBody, track, turf);
+
+  // 지하 1층 체육관 내부 평면도 그룹 (기본 숨김, 단면 보기 시 인조잔디 데크 숨기고 내부 표시)
+  const gymExtGroup = new THREE.Group();
+  gymExtGroup.add(gymBody, gymGlassBand, track, turf, fieldLbl, gymLbl);
+  // 골대도 외관 그룹에 포함
+  fieldGroup.children.filter((c) => !c.isGroup && c !== gymExtGroup).forEach((c) => gymExtGroup.add(c));
+  fieldGroup.add(gymExtGroup);
+  floorSystem.field = { group: fieldGroup, exterior: gymExtGroup, floorGroups: {}, activeFloor: 'EXT' };
+
+  const gymB1 = new THREE.Group();
+  gymB1.visible = false;
+  const gymSlab = new THREE.Mesh(
+    new THREE.BoxGeometry(54, 0.25, 30),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+  );
+  gymSlab.position.y = 0;
+  gymB1.add(gymSlab);
+  GYM_FLOORS.B1.rooms.forEach((r) => {
+    const { mesh, lbl } = createRoomMesh(r, GYM_FLOORS.B1.y, 2.4);
+    mesh.userData.focusKey = 'field';
+    mesh.userData.floorKey = 'B1';
+    gymB1.add(mesh, lbl);
+  });
+  floorSystem.field.floorGroups.B1 = gymB1;
+  fieldGroup.add(gymB1);
+
+  scene.add(fieldGroup);
+
+  // 농구장 / 족구장 (상단 y=5.0)
+  const courtGroup = new THREE.Group();
+  courtGroup.position.set(14, 5.1, -14);
+  const court = new THREE.Mesh(
+    new THREE.BoxGeometry(14, 0.14, 10),
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85 })
+  );
+  court.receiveShadow = true;
+  court.userData = { focusKey: 'cosmos' };
+  clickableTargets.push(court);
+  const courtLbl = createLabelSprite('농구장 / 족구장', 'rgba(30,58,138,0.88)', '#eff6ff', 0.85);
+  courtLbl.position.set(0, 3.2, 0);
+  courtGroup.add(court, courtLbl);
+  scene.add(courtGroup);
+
+  // 코스모스동산(x=28, z=-12) & 텃밭(x=45, z=-8, 우정학사와 스마트팜 사이)
+  const gardenGroup = new THREE.Group();
+  gardenGroup.position.set(0, 5.1, 0);
+
+  const cosmosBed = new THREE.Mesh(
+    new THREE.BoxGeometry(10, 0.25, 9),
+    new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.95 })
+  );
+  cosmosBed.position.set(28, 0.05, -12);
+  const flowerColors = [0xf472b6, 0xec4899, 0xfbcfe8, 0xffffff];
+  for (let i = 0; i < 36; i++) {
+    const fx = 28 + ((i % 6) - 2.5) * 1.4;
+    const fz = -12 + (Math.floor(i / 6) - 2.5) * 1.25;
+    const fl = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.4, 0),
+      new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.8 })
+    );
+    fl.position.set(fx, 0.45 + (i % 3) * 0.12, fz);
+    gardenGroup.add(fl);
+  }
+
+  const farmBed = new THREE.Mesh(
+    new THREE.BoxGeometry(11, 0.35, 7),
+    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+  );
+  farmBed.position.set(45, 0.1, -9.5);
+  [-3.6, -1.2, 1.2, 3.6].forEach((rx) => {
+    const row = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.3, 5.4),
+      new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85 })
+    );
+    row.position.set(45 + rx, 0.38, -9.5);
+    gardenGroup.add(row);
+  });
+  const farmFence = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(11.2, 0.7, 7.2)),
+    new THREE.LineBasicMaterial({ color: 0xd97706 })
+  );
+  farmFence.position.set(45, 0.35, -9.5);
+  gardenGroup.add(farmFence);
+
+  const cLbl = createLabelSprite('코스모스동산', 'rgba(131,24,67,0.88)', '#fdf2f8', 0.8);
+  cLbl.position.set(28, 2.8, -12);
+  const fLbl = createLabelSprite('텃밭', 'rgba(54,83,20,0.88)', '#f7fee7', 0.85);
+  fLbl.position.set(45, 3.0, -9.5);
+  gardenGroup.add(cosmosBed, farmBed, cLbl, fLbl);
+  scene.add(gardenGroup);
+}
+
+// ============================================================================
+// 5. 건물 생성: 본관동, 정보기술문화센터 (외관 + 층별 평면도), 학봉관, 우정학사, 스마트팜
+// ============================================================================
+const floorSystem = {
+  main: { group: null, exterior: null, floorGroups: {}, activeFloor: 'EXT' },
+  itcenter: { group: null, exterior: null, floorGroups: {}, activeFloor: 'EXT' },
+  field: { group: null, exterior: null, floorGroups: {}, activeFloor: 'EXT' },
+  hakbong: { group: null, exterior: null, floorGroups: {}, activeFloor: 'EXT' },
+  woojung: { group: null, exterior: null, floorGroups: {}, activeFloor: 'EXT' },
+};
+
+function inferFurnitureType(room) {
+  if (room.furn) return room.furn;
+  const n = room.name;
+  if (/^\d-\d반|^\d{3}호/.test(n)) return 'classroom';
+  if (/실습실|컴퓨터|프로젝트|멀티미디어|방송실|과학실|휴머노이드|KT실/.test(n)) return 'lab';
+  if (/도서관|열람실|독서실/.test(n)) return 'library';
+  if (/급식실|매점|휴게실/.test(n)) return 'cafeteria';
+  if (/대강당|시청각실|세미나실|음악실/.test(n)) return 'auditorium';
+  if (/교무실|교장실|행정실|사무실|관리실|상담실|Wee/.test(n)) return 'office';
+  return 'none';
+}
+
+function addRoomFurniture(container, room, floorY, furnType) {
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 });
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 });
+
+  if (furnType === 'classroom' || furnType === 'lab') {
+    const cols = Math.max(2, Math.floor((room.w - 1.2) / 1.4));
+    const rows = Math.max(2, Math.floor((room.d - 1.4) / 1.2));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const dx = room.x - room.w / 2 + 1.0 + c * ((room.w - 2.0) / Math.max(1, cols - 1));
+        const dz = room.z - room.d / 2 + 1.2 + r * ((room.d - 2.2) / Math.max(1, rows - 1));
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.5), furnType === 'lab' ? deskMat : woodMat);
+        desk.position.set(dx, floorY + 0.3, dz);
+        container.add(desk);
+        if (furnType === 'lab') {
+          const mon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.32, 0.08), darkMat);
+          mon.position.set(dx, floorY + 0.72, dz - 0.12);
+          container.add(mon);
+        }
+      }
+    }
+    const board = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.6, room.w * 0.55), 0.9, 0.12), new THREE.MeshStandardMaterial({ color: 0x14532d }));
+    board.position.set(room.x, floorY + 1.1, room.z - room.d / 2 + 0.2);
+    container.add(board);
+  } else if (furnType === 'library') {
+    const shelves = Math.max(2, Math.floor((room.w - 1.2) / 1.8));
+    for (let i = 0; i < shelves; i++) {
+      const sx = room.x - room.w / 2 + 1.1 + i * 1.7;
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.5, room.d * 0.55), woodMat);
+      shelf.position.set(sx, floorY + 0.8, room.z);
+      container.add(shelf);
+    }
+  } else if (furnType === 'cafeteria') {
+    const rows = Math.max(2, Math.floor((room.d - 1) / 1.5));
+    const cols = Math.max(2, Math.floor((room.w - 1.5) / 2.2));
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const tx = room.x - room.w / 2 + 1.2 + c * ((room.w - 2.4) / Math.max(1, cols - 1));
+        const tz = room.z - room.d / 2 + 1.0 + r * ((room.d - 2.0) / Math.max(1, rows - 1));
+        const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.75), deskMat);
+        tbl.position.set(tx, floorY + 0.28, tz);
+        container.add(tbl);
+      }
+    }
+  } else if (furnType === 'auditorium') {
+    const rows = Math.max(3, Math.floor((room.d - 1.5) / 1.2));
+    for (let r = 0; r < rows; r++) {
+      const rz = room.z - room.d / 2 + 1.0 + r * ((room.d - 2.0) / Math.max(1, rows - 1));
+      const rowMesh = new THREE.Mesh(new THREE.BoxGeometry(room.w * 0.75, 0.4 + r * 0.08, 0.65), seatMat);
+      rowMesh.position.set(room.x, floorY + 0.25 + r * 0.04, rz);
+      container.add(rowMesh);
+    }
+  } else if (furnType === 'office') {
+    const tbl = new THREE.Mesh(new THREE.BoxGeometry(room.w * 0.55, 0.55, room.d * 0.45), woodMat);
+    tbl.position.set(room.x, floorY + 0.3, room.z);
+    container.add(tbl);
+  } else if (furnType === 'dorm') {
+    // 6인실 이층침대 3세트
+    [-room.w * 0.28, 0, room.w * 0.28].forEach((ox) => {
+      const bunk = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 2.2), woodMat);
+      bunk.position.set(room.x + ox, floorY + 0.8, room.z);
+      container.add(bunk);
+    });
+  } else if (furnType === 'gym_court') {
+    const courtFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(room.w * 0.85, room.d * 0.82),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 })
+    );
+    courtFloor.rotation.x = -Math.PI / 2;
+    courtFloor.position.set(room.x, floorY + 0.12, room.z);
+    container.add(courtFloor);
+  } else if (furnType === 'pingpong' || furnType === 'billiard') {
+    const tblColor = furnType === 'pingpong' ? 0x1d4ed8 : 0x15803d;
+    [-1.4, 1.4].forEach((oz) => {
+      const tbl = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.65, 1.3),
+        new THREE.MeshStandardMaterial({ color: tblColor, roughness: 0.5 })
+      );
+      tbl.position.set(room.x, floorY + 0.36, room.z + oz);
+      container.add(tbl);
+    });
+  } else if (furnType === 'squash' || furnType === 'fitness') {
+    const matColor = furnType === 'squash' ? 0xf59e0b : 0x475569;
+    [-1.6, 1.6].forEach((ox) => {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.9, 2.2),
+        new THREE.MeshStandardMaterial({ color: matColor, roughness: 0.6 })
+      );
+      box.position.set(room.x + ox, floorY + 0.5, room.z);
+      container.add(box);
+    });
+  }
+}
+
+function createRoomMesh(room, floorY, height = 2.4) {
+  const roomGroup = new THREE.Group();
+  const baseColor = ROOM_COLORS[room.type] || 0x94a3b8;
+
+  // 바닥 슬래브 (클릭 대상)
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: baseColor,
+    roughness: 0.75,
+    metalness: 0.05,
+  });
+  const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(room.w - 0.18, 0.14, room.d - 0.18), floorMat);
+  floorMesh.position.set(room.x, floorY + 0.07, room.z);
+  floorMesh.receiveShadow = true;
+  floorMesh.userData = { roomName: room.name, roomType: room.type };
+
+  // 반투명 외벽 박스 (오픈 탑 형태로 내부 가구·구조가 위에서 훤히 보이도록)
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: baseColor,
+    roughness: 0.6,
+    transparent: true,
+    opacity: 0.3,
+    depthWrite: false,
+  });
+  const wallBox = new THREE.Mesh(new THREE.BoxGeometry(room.w - 0.18, height, room.d - 0.18), wallMat);
+  wallBox.position.set(room.x, floorY + height / 2, room.z);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(wallBox.geometry),
+    new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 })
+  );
+  wallBox.add(edges);
+
+  addRoomFurniture(roomGroup, room, floorY, inferFurnitureType(room));
+  roomGroup.add(floorMesh, wallBox);
+
+  const lbl = createLabelSprite(room.name, 'rgba(15,23,42,0.86)', '#f8fafc', 0.62);
+  lbl.position.set(room.x, floorY + height + 0.9, room.z);
+  return { mesh: floorMesh, group: roomGroup, lbl };
+}
+
+function buildMainBuilding() {
+  const group = new THREE.Group();
+  // 드론 전경 기준 북서쪽 상단 대지(y=5.0): 원형 코너가 북서(-X, -Z), 날개가 동(+X)과 남(+Z)으로 뻗음
+  group.position.set(-46, 5.0, -23.5);
+  floorSystem.main.group = group;
+
+  // 외관 그룹 (적갈색 벽돌 + 베이지 석재 + 원형 코너 로툰다 + 남동쪽 사선 대계단 + 옥상 골프연습장)
+  const ext = new THREE.Group();
+  floorSystem.main.exterior = ext;
+
+  const brickMat = new THREE.MeshStandardMaterial({ map: sharedBrickTex, roughness: 0.82 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: sharedPanelTex, roughness: 0.72 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
+  const winMat = makeWindowMat(0x7dd3fc);
+
+  // 동쪽 날개 (+X 방향)
+  const wingN = new THREE.Mesh(new THREE.BoxGeometry(19, 10.6, 9.5), brickMat);
+  wingN.position.set(9.5, 5.3, -1);
+  wingN.castShadow = wingN.receiveShadow = true;
+  wingN.userData = { focusKey: 'main' };
+  ext.add(wingN);
+
+  // 남쪽 날개 (+Z 방향)
+  const wingE = new THREE.Mesh(new THREE.BoxGeometry(9.5, 10.6, 18), brickMat);
+  wingE.position.set(-2, 5.3, 9.5);
+  wingE.castShadow = wingE.receiveShadow = true;
+  wingE.userData = { focusKey: 'main' };
+  ext.add(wingE);
+
+  // 원형 코너 로툰다 + 글래스 커튼월 띠 (북서 코너)
+  const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 11.4, 24), stoneMat);
+  rotunda.position.set(-1.5, 5.7, -0.5);
+  rotunda.castShadow = rotunda.receiveShadow = true;
+  rotunda.userData = { focusKey: 'main' };
+  const rotundaGlass = new THREE.Mesh(new THREE.CylinderGeometry(6.3, 6.3, 6.8, 24), winMat);
+  rotundaGlass.position.set(-1.5, 5.5, -0.5);
+  ext.add(rotunda, rotundaGlass);
+
+  // 정문 앞 석재 테라스 광장 (남동쪽 안마당)
+  const terrace = new THREE.Mesh(new THREE.BoxGeometry(13, 0.7, 11), stoneMat);
+  terrace.position.set(8.5, 0.35, 9.5);
+  terrace.receiveShadow = true;
+  ext.add(terrace);
+
+  // 창문 띠 (1~3층)
+  [2.2, 5.4, 8.6].forEach((wy) => {
+    const wN = new THREE.Mesh(new THREE.BoxGeometry(16.5, 1.4, 9.7), winMat);
+    wN.position.set(9.5, wy, -1);
+    const wE = new THREE.Mesh(new THREE.BoxGeometry(9.7, 1.4, 15.5), winMat);
+    wE.position.set(-2, wy, 9.5);
+    ext.add(wN, wE);
+  });
+
+  // 지붕 파라펫
+  const roofN = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.7, 10.1), roofMat);
+  roofN.position.set(9.5, 10.9, -1);
+  const roofE = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.7, 18.6), roofMat);
+  roofE.position.set(-2, 10.9, 9.5);
+  ext.add(roofN, roofE);
+
+  // 사선 대계단 출입구 (남동쪽 안마당)
+  for (let s = 0; s < 5; s++) {
+    const step = new THREE.Mesh(
+      new THREE.BoxGeometry(8 - s * 0.4, 0.4, 1.2),
+      stoneMat
+    );
+    step.position.set(6.5 - s * 0.7, 0.2 + s * 0.35, 6.5 - s * 0.7);
+    step.rotation.y = Math.PI / 4;
+    step.receiveShadow = true;
+    ext.add(step);
+  }
+
+  // (옥상) 골프연습장 (남쪽/전면 지붕측 그린 네트 케이지)
+  const golfCage = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 3.6, 9.5),
+    new THREE.MeshStandardMaterial({ color: 0x16a34a, wireframe: true, transparent: true, opacity: 0.75 })
+  );
+  golfCage.position.set(-2, 13.0, 11.5);
+  const golfFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 0.2, 9.5),
+    new THREE.MeshStandardMaterial({ color: 0x15803d })
+  );
+  golfFloor.position.set(-2, 11.3, 11.5);
+  const golfLbl = createLabelSprite('(옥상) 골프연습장', 'rgba(20,83,45,0.88)', '#dcfce7', 0.75);
+  golfLbl.position.set(-2, 15.8, 11.5);
+  ext.add(golfCage, golfFloor, golfLbl);
+
+  clickableTargets.push(wingN, wingE, rotunda);
+  group.add(ext);
+
+  // 층별 평면도 그룹 생성 (평면도 좌표계를 북서 코너 기준 남동 열림으로 90도 회전 정렬)
+  Object.entries(MAIN_FLOORS).forEach(([key, fData]) => {
+    const fg = new THREE.Group();
+    fg.rotation.y = -Math.PI / 2;
+    fg.visible = false;
+
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(27, 0.25, 25),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+    );
+    slab.position.set(4.5, fData.y - 0.15, -6.5);
+    slab.receiveShadow = true;
+    fg.add(slab);
+
+    fData.rooms.forEach((r) => {
+      const { mesh, group: roomGroup, lbl } = createRoomMesh(r, fData.y);
+      mesh.userData.focusKey = 'main';
+      mesh.userData.floorKey = key;
+      fg.add(roomGroup, lbl);
+    });
+
+    // 1층 중앙홀 상징물: 미디어 월 & 졸업생 사진 금판
+    if (key === '1F') {
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 2.1, 3.6),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75, roughness: 0.25 })
+      );
+      plaque.position.set(-1.5, fData.y + 1.2, 0.5);
+      const mediaWall = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 2.0, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+      );
+      mediaWall.position.set(0.5, fData.y + 1.2, -1.8);
+      const hallLbl = createLabelSprite('중앙홀 (미디어월·졸업생 금판)', 'rgba(180,83,9,0.9)', '#fef3c7', 0.6);
+      hallLbl.position.set(-0.5, fData.y + 3.2, -0.5);
+      fg.add(plaque, mediaWall, hallLbl);
+    }
+
+    floorSystem.main.floorGroups[key] = fg;
+    group.add(fg);
+  });
+
+  const mainLbl = createLabelSprite('본관동 (B1~3F)', 'rgba(124,45,18,0.92)', '#fff7ed', 1.05);
+  mainLbl.position.set(2, 14.5, -5);
+  group.add(mainLbl);
+
+  scene.add(group);
+}
+
+function buildITCenter() {
+  const group = new THREE.Group();
+  group.position.set(-8, 5.0, -18);
+  floorSystem.itcenter.group = group;
+
+  const ext = new THREE.Group();
+  floorSystem.itcenter.exterior = ext;
+
+  const wallMat = new THREE.MeshStandardMaterial({ map: sharedPanelTex, roughness: 0.72 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+  const winMat = makeWindowMat(0x60a5fa);
+
+  // 서측 메인 블록 (4층 + 대강당 볼륨)
+  const blockW = new THREE.Mesh(new THREE.BoxGeometry(13.5, 14.8, 17), wallMat);
+  blockW.position.set(-6.5, 7.4, -1.5);
+  blockW.castShadow = blockW.receiveShadow = true;
+  blockW.userData = { focusKey: 'itcenter' };
+  ext.add(blockW);
+
+  // 남동측 날개 (3층)
+  const blockS = new THREE.Mesh(new THREE.BoxGeometry(16, 11.2, 9.5), wallMat);
+  blockS.position.set(0, 5.6, 8);
+  blockS.castShadow = blockS.receiveShadow = true;
+  blockS.userData = { focusKey: 'itcenter' };
+  ext.add(blockS);
+
+  // 시그니처 반원형 애프스 (세미나실 / 음악실 / 테라스)
+  const apse1 = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 11.2, 20), accentMat);
+  apse1.position.set(3, 5.6, -6.5);
+  apse1.castShadow = apse1.receiveShadow = true;
+  apse1.userData = { focusKey: 'itcenter' };
+  const apse2 = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 11.2, 20), accentMat);
+  apse2.position.set(8, 5.6, 8);
+  apse2.castShadow = apse2.receiveShadow = true;
+  apse2.userData = { focusKey: 'itcenter' };
+  ext.add(apse1, apse2);
+
+  // 창문 띠
+  [2.2, 5.8, 9.4].forEach((wy) => {
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(13.7, 1.5, 14), winMat);
+    w1.position.set(-6.5, wy, -1.5);
+    const w2 = new THREE.Mesh(new THREE.BoxGeometry(14, 1.5, 9.7), winMat);
+    w2.position.set(0, wy, 8);
+    ext.add(w1, w2);
+  });
+
+  // 4~5층 대강당 상부 지붕
+  const audRoof = new THREE.Mesh(
+    new THREE.BoxGeometry(14.2, 1.2, 17.6),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+  );
+  audRoof.position.set(-6.5, 15.2, -1.5);
+  ext.add(audRoof);
+
+  clickableTargets.push(blockW, blockS, apse1, apse2);
+  group.add(ext);
+
+  // 층별 평면도 그룹 생성
+  Object.entries(ITC_FLOORS).forEach(([key, fData]) => {
+    const fg = new THREE.Group();
+    fg.visible = false;
+
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(27, 0.25, 25),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+    );
+    slab.position.set(-1.5, fData.y - 0.15, 1.5);
+    slab.receiveShadow = true;
+    fg.add(slab);
+
+    fData.rooms.forEach((r) => {
+      const { mesh, group: roomGroup, lbl } = createRoomMesh(r, fData.y);
+      mesh.userData.focusKey = 'itcenter';
+      mesh.userData.floorKey = key;
+      fg.add(roomGroup, lbl);
+    });
+
+    floorSystem.itcenter.floorGroups[key] = fg;
+    group.add(fg);
+  });
+
+  const itLbl = createLabelSprite('정보기술문화센터 (1~5F)', 'rgba(30,64,175,0.92)', '#eff6ff', 1.05);
+  itLbl.position.set(-2, 18.2, 1);
+  group.add(itLbl);
+
+  scene.add(group);
+}
+
+function buildDormsAndSmartFarm() {
+  // 1. 학봉관 (남학생 생활관) - 오르막길 서쪽 경사면(y=2.2), 좌우 2동 + 중앙 계단실 + 박공 지붕
+  const hakbong = new THREE.Group();
+  hakbong.position.set(-46, 2.2, 14);
+  const hBrick = new THREE.MeshStandardMaterial({ map: sharedHakbongBrickTex, roughness: 0.82 });
+  const hTrim = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.7 });
+  const hWin = makeWindowMat(0xbae6fd);
+
+  const hWingL = new THREE.Mesh(new THREE.BoxGeometry(9.5, 14.5, 16), hBrick);
+  hWingL.position.set(-7, 7.25, 0);
+  hWingL.castShadow = hWingL.receiveShadow = true;
+  hWingL.userData = { focusKey: 'hakbong' };
+
+  const hWingR = new THREE.Mesh(new THREE.BoxGeometry(9.5, 14.5, 16), hBrick);
+  hWingR.position.set(7, 7.25, 0);
+  hWingR.castShadow = hWingR.receiveShadow = true;
+  hWingR.userData = { focusKey: 'hakbong' };
+
+  const hCore = new THREE.Mesh(new THREE.BoxGeometry(5, 13.5, 11), hTrim);
+  hCore.position.set(0, 6.75, -1.5);
+  hCore.castShadow = hCore.receiveShadow = true;
+  hCore.userData = { focusKey: 'hakbong' };
+
+  clickableTargets.push(hWingL, hWingR, hCore);
+
+  [2.4, 5.4, 8.4, 11.4].forEach((wy) => {
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(8, 1.15, 16.2), hWin);
+    b1.position.set(-7, wy, 0);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(8, 1.15, 16.2), hWin);
+    b2.position.set(7, wy, 0);
+    hakbong.add(b1, b2);
+  });
+
+  [-7, 7].forEach((rx) => {
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 16.6, 3), hTrim);
+    roof.rotation.x = Math.PI / 2;
+    roof.scale.set(1.05, 1, 0.55);
+    roof.position.set(rx, 16.0, 0);
+    roof.castShadow = true;
+    hakbong.add(roof);
+  });
+
+  const hLbl = createLabelSprite('학봉관 (남 생활관 · 96실)', 'rgba(127,29,29,0.9)', '#fef2f2', 1);
+  hLbl.position.set(0, 20.5, 0);
+  const hExt = new THREE.Group();
+  hExt.add(hWingL, hWingR, hCore, hLbl);
+  hakbong.children.filter((c) => c !== hExt).forEach((c) => hExt.add(c));
+  hakbong.add(hExt);
+  floorSystem.hakbong = { group: hakbong, exterior: hExt, floorGroups: {}, activeFloor: 'EXT' };
+
+  const hTyp = new THREE.Group();
+  hTyp.visible = false;
+  HAKBONG_FLOORS.TYP.rooms.forEach((r) => {
+    const { mesh, group: roomGroup, lbl } = createRoomMesh(r, HAKBONG_FLOORS.TYP.y, 2.4);
+    mesh.userData.focusKey = 'hakbong';
+    mesh.userData.floorKey = 'TYP';
+    hTyp.add(roomGroup, lbl);
+  });
+  floorSystem.hakbong.floorGroups.TYP = hTyp;
+  hakbong.add(hTyp);
+  scene.add(hakbong);
+
+  // 2. 우정학사 (여학생 생활관) - 북동측 끝 상단 대지(y=5.0), 남북(Z축) 방향으로 긴 4층 모던 건물
+  const woojung = new THREE.Group();
+  woojung.position.set(47, 5.0, -24);
+  const wWall = new THREE.MeshStandardMaterial({ map: sharedWoojungTex, roughness: 0.72 });
+  const wWin = makeWindowMat(0x93c5fd);
+
+  const wBody = new THREE.Mesh(new THREE.BoxGeometry(11.5, 12.5, 21), wWall);
+  wBody.position.y = 6.25;
+  wBody.castShadow = wBody.receiveShadow = true;
+  wBody.userData = { focusKey: 'woojung' };
+  clickableTargets.push(wBody);
+
+  [2.2, 5.2, 8.2, 11.0].forEach((wy) => {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(11.7, 1.2, 18.5), wWin);
+    band.position.y = wy;
+    woojung.add(band);
+  });
+
+  const wPent = new THREE.Mesh(new THREE.BoxGeometry(5, 2.2, 6.5), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+  wPent.position.set(0, 13.6, 0);
+  const wLbl = createLabelSprite('우정학사 (여 생활관 · 50실)', 'rgba(88,28,135,0.9)', '#faf5ff', 1);
+  wLbl.position.set(0, 17, 0);
+  const wExt = new THREE.Group();
+  wExt.add(wBody, wPent, wLbl);
+  woojung.children.filter((c) => c !== wExt).forEach((c) => wExt.add(c));
+  woojung.add(wExt);
+  floorSystem.woojung = { group: woojung, exterior: wExt, floorGroups: {}, activeFloor: 'EXT' };
+
+  const wTyp = new THREE.Group();
+  wTyp.visible = false;
+  WOOJUNG_FLOORS.TYP.rooms.forEach((r) => {
+    const { mesh, group: roomGroup, lbl } = createRoomMesh(r, WOOJUNG_FLOORS.TYP.y, 2.4);
+    mesh.userData.focusKey = 'woojung';
+    mesh.userData.floorKey = 'TYP';
+    wTyp.add(roomGroup, lbl);
+  });
+  floorSystem.woojung.floorGroups.TYP = wTyp;
+  woojung.add(wTyp);
+  scene.add(woojung);
+
+  // 3. 스마트팜 (첨단유리온실) - 운동장 동쪽(y=4.5), 반투명 유리 박공 온실 + 내부 재배 베드
+  const farm = new THREE.Group();
+  farm.position.set(46, 4.5, 14);
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe0f2fe,
+    transparent: true,
+    opacity: 0.55,
+    roughness: 0.15,
+    metalness: 0.1,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, wireframe: true });
+
+  const farmBody = new THREE.Mesh(new THREE.BoxGeometry(20, 4.8, 22), glassMat);
+  farmBody.position.y = 2.4;
+  farmBody.userData = { focusKey: 'smartfarm' };
+  clickableTargets.push(farmBody);
+
+  const farmFrame = new THREE.Mesh(new THREE.BoxGeometry(20.1, 4.85, 22.1), frameMat);
+  farmFrame.position.y = 2.4;
+
+  // 내부 초록 작물 재배 베드 3줄 (재배실 3실)
+  const cropMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 });
+  [-5.5, 0, 5.5].forEach((cx) => {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.2, 18), cropMat);
+    bed.position.set(cx, 0.8, 0);
+    farm.add(bed);
+  });
+
+  // 3연동 박공 지붕
+  [-6.6, 0, 6.6].forEach((rx) => {
+    const ridge = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 22, 3), glassMat);
+    ridge.rotation.x = Math.PI / 2;
+    ridge.rotation.z = Math.PI;
+    ridge.scale.set(1.15, 0.65, 1);
+    ridge.position.set(rx, 5.8, 0);
+    farm.add(ridge);
+  });
+
+  const sfLbl = createLabelSprite('스마트팜 (첨단유리온실 · 9실)', 'rgba(6,95,70,0.9)', '#ecfdf5', 1);
+  sfLbl.position.set(0, 9.5, 0);
+  farm.add(farmBody, farmFrame, sfLbl);
+  scene.add(farm);
+}
+
+buildEnvironment();
+buildMainBuilding();
+buildITCenter();
+buildDormsAndSmartFarm();
+
+// ============================================================================
+// 6. 카메라 애니메이션, 층별 단면 전환, 검색, 주간/야간 조명 전환
+// ============================================================================
+let camAnim = null;
+
+function focusView(key) {
+  const info = BUILDING_INFO[key] || BUILDING_INFO.overview;
+  document.getElementById('inspectorTitle').textContent = info.title;
+  document.getElementById('inspectorSubtitle').textContent = info.subtitle;
+  document.getElementById('inspectorDesc').textContent = info.desc;
+
+  document.querySelectorAll('#buildingNav .nav-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.focus === key);
+  });
+
+  camAnim = {
+    startPos: camera.position.clone(),
+    endPos: new THREE.Vector3(...info.camPos),
+    startTarget: controls.target.clone(),
+    endTarget: new THREE.Vector3(...info.target),
+    t: 0,
+  };
+
+  renderFloorPanel(key);
+}
+
+const FLOOR_MAP_BY_BUILDING = {
+  main: MAIN_FLOORS,
+  itcenter: ITC_FLOORS,
+  field: GYM_FLOORS,
+  hakbong: HAKBONG_FLOORS,
+  woojung: WOOJUNG_FLOORS,
+};
+
+function setBuildingFloor(buildingKey, floorKey) {
+  const sys = floorSystem[buildingKey];
+  if (!sys) return;
+  sys.activeFloor = floorKey;
+
+  const isExt = floorKey === 'EXT';
+  sys.exterior.visible = isExt;
+  Object.entries(sys.floorGroups).forEach(([k, grp]) => {
+    grp.visible = !isExt && k === floorKey;
+  });
+
+  document.querySelectorAll('#floorTabs .btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.floor === floorKey);
+  });
+
+  const pills = document.getElementById('roomPills');
+  if (isExt) {
+    pills.innerHTML = '<span style="font-size:11px; color:#94a3b8;">층 버튼을 누르면 해당 층 평면도 단면과 내부 가구·실별 배치를 볼 수 있습니다.</span>';
+    return;
+  }
+
+  const floorData = FLOOR_MAP_BY_BUILDING[buildingKey]?.[floorKey];
+  pills.innerHTML = (floorData?.rooms || [])
+    .map((r) => `<button type="button" class="room-pill" data-room="${r.name}">${r.name}</button>`)
+    .join('');
+
+  pills.querySelectorAll('.room-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      pills.querySelectorAll('.room-pill').forEach((p) => p.classList.remove('active'));
+      pill.classList.add('active');
+      highlightRoom(buildingKey, floorKey, pill.dataset.room);
+    });
+  });
+}
+
+function highlightRoom(buildingKey, floorKey, roomName) {
+  const fg = floorSystem[buildingKey]?.floorGroups[floorKey];
+  if (!fg) return;
+  fg.traverse((child) => {
+    if (child.isMesh && child.userData.roomName) {
+      const isMatch = child.userData.roomName === roomName;
+      child.material.emissive.setHex(isMatch ? 0x38bdf8 : 0x000000);
+      child.material.emissiveIntensity = isMatch ? 0.55 : 0;
+      if (isMatch) {
+        const worldPos = new THREE.Vector3();
+        child.getWorldPosition(worldPos);
+        camAnim = {
+          startPos: camera.position.clone(),
+          endPos: new THREE.Vector3(worldPos.x + 14, worldPos.y + 16, worldPos.z + 18),
+          startTarget: controls.target.clone(),
+          endTarget: worldPos,
+          t: 0,
+        };
+      }
+    }
+  });
+}
+
+function renderFloorPanel(buildingKey) {
+  const floorSection = document.getElementById('floorSection');
+  const floorTabs = document.getElementById('floorTabs');
+  const floors = FLOOR_MAP_BY_BUILDING[buildingKey];
+  if (!floors) {
+    floorSection.style.display = 'none';
+    return;
+  }
+
+  floorSection.style.display = 'block';
+  const active = floorSystem[buildingKey].activeFloor;
+
+  let html = `<button type="button" class="btn ${active === 'EXT' ? 'active' : ''}" data-floor="EXT">외관</button>`;
+  Object.entries(floors).forEach(([k, v]) => {
+    html += `<button type="button" class="btn ${active === k ? 'active' : ''}" data-floor="${k}">${v.label}</button>`;
+  });
+  floorTabs.innerHTML = html;
+
+  floorTabs.querySelectorAll('.btn').forEach((btn) => {
+    btn.addEventListener('click', () => setBuildingFloor(buildingKey, btn.dataset.floor));
+  });
+  setBuildingFloor(buildingKey, active);
+}
+
+// 검색 인덱스 구축 (건물 + 전 층 실명)
+const searchableEntries = [];
+Object.entries(BUILDING_INFO).forEach(([k, v]) => {
+  if (k !== 'overview') searchableEntries.push({ label: v.title, sub: '건물/구역', focusKey: k });
+});
+Object.entries(MAIN_FLOORS).forEach(([fk, fv]) => {
+  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `본관동 ${fv.label}`, focusKey: 'main', floorKey: fk }));
+});
+Object.entries(ITC_FLOORS).forEach(([fk, fv]) => {
+  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `정보기술문화센터 ${fv.label}`, focusKey: 'itcenter', floorKey: fk }));
+});
+Object.entries(GYM_FLOORS).forEach(([fk, fv]) => {
+  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `지하 1층 체육관`, focusKey: 'field', floorKey: fk }));
+});
+Object.entries(HAKBONG_FLOORS).forEach(([fk, fv]) => {
+  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `학봉관`, focusKey: 'hakbong', floorKey: fk }));
+});
+Object.entries(WOOJUNG_FLOORS).forEach(([fk, fv]) => {
+  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `우정학사`, focusKey: 'woojung', floorKey: fk }));
+});
+
+const roomSearchInput = document.getElementById('roomSearch');
+const searchResultsEl = document.getElementById('searchResults');
+
+roomSearchInput.addEventListener('input', () => {
+  const q = roomSearchInput.value.trim().toLowerCase();
+  if (!q) {
+    searchResultsEl.classList.remove('open');
+    return;
+  }
+  const matches = searchableEntries.filter(
+    (item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q)
+  ).slice(0, 12);
+
+  if (matches.length === 0) {
+    searchResultsEl.innerHTML = '<div class="search-item"><span>일치하는 실·건물이 없습니다</span></div>';
+  } else {
+    searchResultsEl.innerHTML = matches
+      .map((m, idx) => `<div class="search-item" data-idx="${idx}"><span>${m.label}</span><small>${m.sub}</small></div>`)
+      .join('');
+    searchResultsEl.querySelectorAll('.search-item').forEach((el, idx) => {
+      el.addEventListener('click', () => {
+        const picked = matches[idx];
+        searchResultsEl.classList.remove('open');
+        focusView(picked.focusKey);
+        if (picked.floorKey) {
+          setBuildingFloor(picked.focusKey, picked.floorKey);
+          highlightRoom(picked.focusKey, picked.floorKey, picked.label);
+        }
+      });
+    });
+  }
+  searchResultsEl.classList.add('open');
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.controls-bar')) searchResultsEl.classList.remove('open');
+});
+
+// 건물 네비게이션 버튼
+document.querySelectorAll('#buildingNav .nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => focusView(btn.dataset.focus));
+});
+
+// 주간 / 노을 / 야자 조명 전환
+document.querySelectorAll('[data-time]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-time]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const mode = btn.dataset.time;
+
+    if (mode === 'day') {
+      scene.background.setHex(0x9ec5e8);
+      scene.fog.color.setHex(0x9ec5e8);
+      sunLight.color.setHex(0xfffbeb);
+      sunLight.intensity = 1.55;
+      sunLight.position.set(55, 85, 50);
+      hemiLight.intensity = 0.9;
+      scene.environmentIntensity = 0.45;
+      bloomPass.strength = 0.12;
+      windowMaterials.forEach((m) => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; });
+    } else if (mode === 'sunset') {
+      scene.background.setHex(0xfb923c);
+      scene.fog.color.setHex(0xfb923c);
+      sunLight.color.setHex(0xfdba74);
+      sunLight.intensity = 1.35;
+      sunLight.position.set(-70, 26, 40);
+      hemiLight.intensity = 0.65;
+      scene.environmentIntensity = 0.3;
+      bloomPass.strength = 0.35;
+      windowMaterials.forEach((m) => { m.emissive.setHex(0xfef08a); m.emissiveIntensity = 0.4; });
+    } else {
+      scene.background.setHex(0x0b1120);
+      scene.fog.color.setHex(0x0b1120);
+      sunLight.color.setHex(0x93c5fd);
+      sunLight.intensity = 0.45;
+      sunLight.position.set(-40, 60, -30);
+      hemiLight.intensity = 0.35;
+      scene.environmentIntensity = 0.16;
+      bloomPass.strength = 0.65;
+      bloomPass.threshold = 0.72;
+      windowMaterials.forEach((m) => { m.emissive.setHex(0xfde047); m.emissiveIntensity = 1.15; });
+    }
+  });
+});
+
+// 라벨 토글
+const toggleLabelsBtn = document.getElementById('toggleLabelsBtn');
+toggleLabelsBtn.addEventListener('click', () => {
+  labelsVisible = !labelsVisible;
+  allLabels.forEach((l) => { l.visible = labelsVisible; });
+  toggleLabelsBtn.textContent = labelsVisible ? '라벨 ON' : '라벨 OFF';
+});
+
+// 3D 클릭 레이캐스팅
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downPos = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  const dx = e.clientX - downPos.x;
+  const dy = e.clientY - downPos.y;
+  if (Math.hypot(dx, dy) > 5) return; // 드래그 무시
+
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(clickableTargets, false);
+  if (hits.length > 0 && hits[0].object.userData.focusKey) {
+    focusView(hits[0].object.userData.focusKey);
+  }
+});
+
+// 리사이즈 & 렌더 루프
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+});
+
+function animate() {
+  if (camAnim) {
+    camAnim.t = Math.min(1, camAnim.t + 0.045);
+    const ease = 1 - Math.pow(1 - camAnim.t, 3);
+    camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+    controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+    if (camAnim.t >= 1) camAnim = null;
+  }
+  controls.update();
+  composer.render();
+}
+
+renderer.setAnimationLoop(animate);
