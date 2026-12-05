@@ -1338,6 +1338,10 @@ function focusView(key) {
   document.querySelectorAll('#buildingNav .nav-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.focus === key);
   });
+  const mobileZoneSelect = document.getElementById('mobileZoneSelect');
+  if (mobileZoneSelect && mobileZoneSelect.value !== key) {
+    mobileZoneSelect.value = key;
+  }
 
   camAnim = {
     startPos: camera.position.clone(),
@@ -1440,69 +1444,35 @@ function renderFloorPanel(buildingKey) {
   setBuildingFloor(buildingKey, active);
 }
 
-// 검색 인덱스 구축 (건물 + 전 층 실명)
-const searchableEntries = [];
-Object.entries(BUILDING_INFO).forEach(([k, v]) => {
-  if (k !== 'overview') searchableEntries.push({ label: v.title, sub: '건물/구역', focusKey: k });
-});
-Object.entries(MAIN_FLOORS).forEach(([fk, fv]) => {
-  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `본관동 ${fv.label}`, focusKey: 'main', floorKey: fk }));
-});
-Object.entries(ITC_FLOORS).forEach(([fk, fv]) => {
-  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `정보기술문화센터 ${fv.label}`, focusKey: 'itcenter', floorKey: fk }));
-});
-Object.entries(GYM_FLOORS).forEach(([fk, fv]) => {
-  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `지하 1층 체육관`, focusKey: 'field', floorKey: fk }));
-});
-Object.entries(HAKBONG_FLOORS).forEach(([fk, fv]) => {
-  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `학봉관`, focusKey: 'hakbong', floorKey: fk }));
-});
-Object.entries(WOOJUNG_FLOORS).forEach(([fk, fv]) => {
-  fv.rooms.forEach((r) => searchableEntries.push({ label: r.name, sub: `우정학사`, focusKey: 'woojung', floorKey: fk }));
-});
-
-const roomSearchInput = document.getElementById('roomSearch');
-const searchResultsEl = document.getElementById('searchResults');
-
-roomSearchInput.addEventListener('input', () => {
-  const q = roomSearchInput.value.trim().toLowerCase();
-  if (!q) {
-    searchResultsEl.classList.remove('open');
-    return;
-  }
-  const matches = searchableEntries.filter(
-    (item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q)
-  ).slice(0, 12);
-
-  if (matches.length === 0) {
-    searchResultsEl.innerHTML = '<div class="search-item"><span>일치하는 실·건물이 없습니다</span></div>';
-  } else {
-    searchResultsEl.innerHTML = matches
-      .map((m, idx) => `<div class="search-item" data-idx="${idx}"><span>${m.label}</span><small>${m.sub}</small></div>`)
-      .join('');
-    searchResultsEl.querySelectorAll('.search-item').forEach((el, idx) => {
-      el.addEventListener('click', () => {
-        const picked = matches[idx];
-        searchResultsEl.classList.remove('open');
-        focusView(picked.focusKey);
-        if (picked.floorKey) {
-          setBuildingFloor(picked.focusKey, picked.floorKey);
-          highlightRoom(picked.focusKey, picked.floorKey, picked.label);
-        }
-      });
-    });
-  }
-  searchResultsEl.classList.add('open');
-});
-
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('.controls-bar')) searchResultsEl.classList.remove('open');
-});
-
-// 건물 네비게이션 버튼
+// 건물 네비게이션 버튼 & 모바일 구역 선택
 document.querySelectorAll('#buildingNav .nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => focusView(btn.dataset.focus));
 });
+
+const mobileZoneSelectEl = document.getElementById('mobileZoneSelect');
+if (mobileZoneSelectEl) {
+  mobileZoneSelectEl.addEventListener('change', (e) => focusView(e.target.value));
+}
+
+// 우측(모바일 하단) 상세 패널 접기/펼치기
+const inspectorBodyEl = document.getElementById('inspectorBody');
+const toggleInspectorBtn = document.getElementById('toggleInspectorBtn');
+function setInspectorCollapsed(collapsed) {
+  if (!inspectorBodyEl || !toggleInspectorBtn) return;
+  inspectorBodyEl.classList.toggle('collapsed', collapsed);
+  toggleInspectorBtn.setAttribute('aria-expanded', String(!collapsed));
+  toggleInspectorBtn.textContent = collapsed ? '펼치기' : '접기';
+}
+if (toggleInspectorBtn) {
+  toggleInspectorBtn.addEventListener('click', () => {
+    const isCollapsed = inspectorBodyEl.classList.contains('collapsed');
+    setInspectorCollapsed(!isCollapsed);
+  });
+  // 모바일에서는 기본 접힘 상태로 시작해 3D 화면 가림 최소화
+  if (window.innerWidth <= 820) {
+    setInspectorCollapsed(true);
+  }
+}
 
 // 주간 / 노을 / 야자 조명 전환
 document.querySelectorAll('[data-time]').forEach((btn) => {
