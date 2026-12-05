@@ -106,7 +106,7 @@ const DEFAULT_DATA = {
     },
   ],
   bookmarks: [
-    { id: 'b_notebook', title: '디미고 OT AI 질의응답 노트북 (Google Notebook)', desc: '2027 신입생 OT 자료집 기반 AI 질의응답', url: 'https://notebook.google.com/notebook/46f3a831-cfb5-478d-93fb-f53196b40aa7' },
+    { id: 'b_notebook', title: '디미고 OT AI 챗봇 (Google Notebook)', desc: '2027 OT 자료집 전체(.md) 기반 AI 질의응답 챗봇', url: 'https://notebook.google.com/notebook/46f3a831-cfb5-478d-93fb-f53196b40aa7' },
     { id: 'b1', title: '한국디지털미디어고등학교 공식 홈페이지', desc: '학사일정, 입학안내, 공지사항 확인', url: 'https://www.dimigo.hs.kr' },
     { id: 'b3', title: '학교알리미', desc: '수익자부담경비(학비/기숙사비) 및 교육과정 공시', url: 'https://www.schoolinfo.go.kr' },
     { id: 'b4', title: '대입정보포털 어디가', desc: '특성화고 특별전형·학종 대학별 입시요강', url: 'https://www.adiga.kr' },
@@ -175,10 +175,18 @@ function mergeDefaultSeedItems(targetState) {
   }
   targetState.docs = mergedDocs;
 
-  // 기본 북마크 병합 (중복 방지)
+  // 기본 북마크 병합 (중복 방지 및 시드 북마크 설명 최신화)
   const existingBookmarkIds = new Set((targetState.bookmarks || []).map((b) => b.id));
   const existingBookmarkUrls = new Set((targetState.bookmarks || []).map((b) => b.url));
   for (const seedBookmark of DEFAULT_DATA.bookmarks) {
+    if (seedBookmark.id === 'b_notebook') {
+      const existingNb = (targetState.bookmarks || []).find((b) => b.id === 'b_notebook' || b.url === seedBookmark.url);
+      if (existingNb) {
+        existingNb.title = seedBookmark.title;
+        existingNb.desc = seedBookmark.desc;
+        continue;
+      }
+    }
     if (!existingBookmarkIds.has(seedBookmark.id) && !existingBookmarkUrls.has(seedBookmark.url)) {
       targetState.bookmarks.unshift(structuredClone(seedBookmark));
       changed = true;

@@ -2,7 +2,7 @@
 
 > **작성 기준:** 2020년 이후 최신 공개 자료, **2027학년도 신입생 오리엔테이션 자료집(공식)** 및 팩트체크 반영 (고교학점제·내신 5등급제 및 2028 대입개편안 이후 체제 기준)
 > **목적:** 2027학년도 신입생의 학교생활 사전 준비 및 성공적인 대학 입시 전략 수립
-> **AI 질의응답 노트북:** [Google Notebook에서 OT 자료집 AI 질의응답 바로가기](https://notebook.google.com/notebook/46f3a831-cfb5-478d-93fb-f53196b40aa7)
+> **AI 챗봇(Q&A):** [디미고 OT AI 챗봇 (Google Notebook · 전체 OT 문서 기반 질의응답)](https://notebook.google.com/notebook/46f3a831-cfb5-478d-93fb-f53196b40aa7)
 
 ---
 
