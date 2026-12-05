@@ -19,30 +19,49 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-const server = http.createServer((req, res) => {
-  const reqPath = (req.url || '/').split('?')[0];
+function sendTextResponse(res, statusCode, message) {
+  res.writeHead(statusCode, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(message);
+}
+
+/**
+ * Decodes the request path and verifies it resolves safely within rootDir.
+ * Returns null if decoding fails, or { forbidden: true } on directory traversal.
+ */
+function resolveSafeFilePath(rootDir, requestUrl) {
+  const reqPath = (requestUrl || '/').split('?')[0];
   let decodedPath;
   try {
     decodedPath = decodeURIComponent(reqPath);
   } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Bad Request');
-    return;
+    return null;
   }
 
   const relativePath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
-  const fullPath = path.resolve(ROOT, relativePath);
+  const fullPath = path.resolve(rootDir, relativePath);
+  const relToRoot = path.relative(rootDir, fullPath);
 
-  if (!fullPath.startsWith(ROOT)) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Forbidden');
+  if (relToRoot.startsWith('..') || path.isAbsolute(relToRoot)) {
+    return { forbidden: true };
+  }
+  return { fullPath };
+}
+
+const server = http.createServer((req, res) => {
+  const resolved = resolveSafeFilePath(ROOT, req.url);
+  if (!resolved) {
+    sendTextResponse(res, 400, 'Bad Request');
+    return;
+  }
+  if (resolved.forbidden) {
+    sendTextResponse(res, 403, 'Forbidden');
     return;
   }
 
+  const { fullPath } = resolved;
   fs.stat(fullPath, (statErr, stats) => {
     if (statErr || !stats.isFile()) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not Found');
+      sendTextResponse(res, 404, 'Not Found');
       return;
     }
 
@@ -52,7 +71,16 @@ const server = http.createServer((req, res) => {
       'Content-Type': contentType,
       'Cache-Control': 'no-store',
     });
-    fs.createReadStream(fullPath).pipe(res);
+
+    const stream = fs.createReadStream(fullPath);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        sendTextResponse(res, 500, 'Internal Server Error');
+      } else {
+        res.destroy();
+      }
+    });
+    stream.pipe(res);
   });
 });
 

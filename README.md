@@ -20,10 +20,32 @@
 ```text
 .
 ├── index.html                    # 대시보드 마크업 및 모달 구조
-├── app.js                        # 상태 관리, 렌더링, Google Sheets 동기화
 ├── tokens.css                    # Hallmark Ink 테마 디자인 토큰
 ├── base.css                      # 기본 리셋 및 타이포그래피·접근성 규칙
 ├── styles.css                    # 대시보드 레이아웃 및 컴포넌트 스타일
+├── campus3d.html                 # 디미고 3D 캠퍼스 맵 마크업
+├── campus3d.css                  # 3D 캠퍼스 HUD·모바일 컨트롤·게임 UI 스타일
+├── server.js                     # 로컬 정적 파일 개발 서버
+├── src/
+│   ├── board/                    # 공유 보드 상태 관리·렌더링·모달·동기화 모듈
+│   │   ├── defaultData.js
+│   │   ├── utils.js
+│   │   ├── store.js
+│   │   ├── renderers.js
+│   │   ├── modals.js
+│   │   └── main.js
+│   └── campus3d/                 # 3D 캠퍼스 씬·건물·실내·캐릭터·게이미피케이션 모듈
+│       ├── data/
+│       ├── scene/
+│       ├── world/
+│       ├── interiors/
+│       ├── student/
+│       ├── gameplay/
+│       ├── gamification/
+│       ├── controls/
+│       ├── ui/
+│       ├── selftest.js
+│       └── main.js
 ├── docs/
 │   └── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서
 ├── .cfignore                     # Cloudflare Pages 배포 제외 목록
