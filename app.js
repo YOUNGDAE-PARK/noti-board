@@ -106,6 +106,7 @@ const DEFAULT_DATA = {
     },
   ],
   bookmarks: [
+    { id: 'b_notebook', title: '디미고 OT AI 질의응답 노트북 (Google Notebook)', desc: '2027 신입생 OT 자료집 기반 AI 질의응답', url: 'https://notebook.google.com/notebook/46f3a831-cfb5-478d-93fb-f53196b40aa7' },
     { id: 'b1', title: '한국디지털미디어고등학교 공식 홈페이지', desc: '학사일정, 입학안내, 공지사항 확인', url: 'https://www.dimigo.hs.kr' },
     { id: 'b3', title: '학교알리미', desc: '수익자부담경비(학비/기숙사비) 및 교육과정 공시', url: 'https://www.schoolinfo.go.kr' },
     { id: 'b4', title: '대입정보포털 어디가', desc: '특성화고 특별전형·학종 대학별 입시요강', url: 'https://www.adiga.kr' },
@@ -173,6 +174,16 @@ function mergeDefaultSeedItems(targetState) {
     if (!SEED_DOC_IDS.has(id)) mergedDocs.push(userDoc);
   }
   targetState.docs = mergedDocs;
+
+  // 기본 북마크 병합 (중복 방지)
+  const existingBookmarkIds = new Set((targetState.bookmarks || []).map((b) => b.id));
+  const existingBookmarkUrls = new Set((targetState.bookmarks || []).map((b) => b.url));
+  for (const seedBookmark of DEFAULT_DATA.bookmarks) {
+    if (!existingBookmarkIds.has(seedBookmark.id) && !existingBookmarkUrls.has(seedBookmark.url)) {
+      targetState.bookmarks.unshift(structuredClone(seedBookmark));
+      changed = true;
+    }
+  }
 
   // 기본 D-Day 병합
   const existingDdayIds = new Set((targetState.ddays || []).map((d) => d.id));
