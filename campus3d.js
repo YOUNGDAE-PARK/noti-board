@@ -262,7 +262,7 @@ const HAKBONG_FLOORS = {
 const WOOJUNG_FLOORS = {
   TYP: {
     label: '기준층 내부 (6인실·휴게실)',
-    y: 5.2,
+    y: 7.2,
     rooms: [
       { name: '여학생 숙실 (6인실 A)', type: 'class', furn: 'dorm', x: 0, z: -6.5, w: 9.5, d: 6.5 },
       { name: '여학생 숙실 (6인실 B)', type: 'class', furn: 'dorm', x: 0, z: 0.5, w: 9.5, d: 6.5 },
@@ -424,13 +424,55 @@ function createTurfTexture() {
   return tex;
 }
 
-function makeWindowMat(baseColor = 0x38bdf8) {
+function createWindowPaneTextures() {
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = 256;
+  colorCanvas.height = 64;
+  const cCtx = colorCanvas.getContext('2d');
+  cCtx.fillStyle = '#1e293b';
+  cCtx.fillRect(0, 0, 256, 64);
+
+  const emitCanvas = document.createElement('canvas');
+  emitCanvas.width = 256;
+  emitCanvas.height = 64;
+  const eCtx = emitCanvas.getContext('2d');
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, 256, 64);
+
+  // 개별 창문 칸(8칸) + 일부 소등된 창문 표현 (야간 야자 형광불빛)
+  for (let i = 0; i < 8; i++) {
+    const x = 4 + i * 32;
+    const isLit = i !== 2 && i !== 6;
+    cCtx.fillStyle = '#2563eb';
+    cCtx.fillRect(x, 8, 24, 48);
+    eCtx.fillStyle = isLit ? '#f0f9ff' : '#111827';
+    eCtx.fillRect(x + 1, 9, 22, 46);
+  }
+
+  const mapTex = new THREE.CanvasTexture(colorCanvas);
+  mapTex.colorSpace = THREE.SRGBColorSpace;
+  mapTex.wrapS = mapTex.wrapT = THREE.RepeatWrapping;
+  mapTex.repeat.set(4, 1);
+
+  const emitTex = new THREE.CanvasTexture(emitCanvas);
+  emitTex.colorSpace = THREE.SRGBColorSpace;
+  emitTex.wrapS = emitTex.wrapT = THREE.RepeatWrapping;
+  emitTex.repeat.set(4, 1);
+
+  return { mapTex, emitTex };
+}
+
+const sharedWinTex = createWindowPaneTextures();
+
+function makeWindowMat(baseColor = 0x38bdf8, usePaneGrid = true) {
   const mat = new THREE.MeshPhysicalMaterial({
     color: baseColor,
-    roughness: 0.12,
-    metalness: 0.25,
-    reflectivity: 0.9,
-    clearcoat: 0.6,
+    map: usePaneGrid ? sharedWinTex.mapTex : null,
+    emissiveMap: usePaneGrid ? sharedWinTex.emitTex : null,
+    roughness: 0.14,
+    metalness: 0.2,
+    reflectivity: 0.85,
+    clearcoat: 0.5,
     emissive: 0x000000,
     emissiveIntensity: 0,
   });
@@ -626,12 +668,12 @@ function buildEnvironment() {
   lowerPlaza.receiveShadow = true;
   scene.add(lowerPlaza);
 
-  // 상단 캠퍼스 대지 (본관·정보기술문화센터·농구장·우정학사 레벨: y=5.0, Z: -46 ~ -1.2)
+  // 상단 캠퍼스 대지 (인조잔디구장 y=5.0보다 2m 높은 y=7.0 단차, Z: -46 ~ -1.2)
   const upperTerrace = new THREE.Mesh(
-    new THREE.BoxGeometry(142, 5.0, 44.8),
+    new THREE.BoxGeometry(142, 7.0, 44.8),
     new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
   );
-  upperTerrace.position.set(4, 2.5, -23.6);
+  upperTerrace.position.set(4, 3.5, -23.6);
   upperTerrace.receiveShadow = true;
   scene.add(upperTerrace);
 
@@ -656,44 +698,44 @@ function buildEnvironment() {
   parkLbl.position.set(3, 2.4, 33.5);
   scene.add(parkLbl);
 
-  // 우정학사·텃밭 동측 세로 주차장 구획선 (실제 항공사진 반영)
+  // 우정학사·텃밭 동측 세로 주차장 구획선 (y=7.06)
   for (let pz = -34; pz <= -10; pz += 3.0) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.14), stripeMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(57, 5.06, pz);
+    line.position.set(57, 7.06, pz);
     scene.add(line);
   }
 
-  // 정보기술문화센터 남측 중앙도로변 주차 구획선
+  // 정보기술문화센터 남측 중앙도로변 주차 구획선 (y=7.06)
   for (let px = -14; px <= 24; px += 2.8) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3.2), stripeMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(px, 5.06, -4.8);
+    line.position.set(px, 7.06, -4.8);
     scene.add(line);
   }
 
-  // 중앙 동서 캠퍼스 도로 (상단 y=5.0)
+  // 중앙 동서 캠퍼스 도로 (상단 y=7.0)
   const midRoad = new THREE.Mesh(
     new THREE.BoxGeometry(126, 0.12, 4.5),
     new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
   );
-  midRoad.position.set(2, 5.03, -3.5);
+  midRoad.position.set(2, 7.03, -3.5);
   midRoad.receiveShadow = true;
   scene.add(midRoad);
 
-  // 정문 -> 본관동 오르막길 (z=34.5, y=0 -> z=-2.5, y=5.0 경사 램프)
-  const rampLen = Math.hypot(37, 5.0);
-  const rampAngle = Math.atan2(5.0, 37);
+  // 정문 -> 본관동 오르막길 (z=34.5, y=0 -> z=-2.5, y=7.0 경사 램프)
+  const rampLen = Math.hypot(37, 7.0);
+  const rampAngle = Math.atan2(7.0, 37);
   const uphillRoad = new THREE.Mesh(
     new THREE.BoxGeometry(6.2, 0.35, rampLen),
     new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 })
   );
-  uphillRoad.position.set(-28, 2.5, 16);
+  uphillRoad.position.set(-28, 3.5, 16);
   uphillRoad.rotation.x = rampAngle;
   uphillRoad.receiveShadow = true;
   scene.add(uphillRoad);
   const uphillLbl = createLabelSprite('본관동 오르막길', 'rgba(30,41,59,0.85)', '#fde68a', 0.72);
-  uphillLbl.position.set(-28, 5.2, 16);
+  uphillLbl.position.set(-28, 6.2, 16);
   scene.add(uphillLbl);
 
   // 광덕산 자락 (북측 산지 언덕 — 상단 대지 z=-46 뒤쪽으로 배치)
@@ -800,8 +842,8 @@ function buildEnvironment() {
   };
   makeGate(-28, 35.0, '교문 (정문)', 0, true);
   makeGate(-60, -2.5, '교문 (후문)', Math.PI / 2, false);
-  // 후문은 상단 도로 레벨(y=5.0)
-  scene.children[scene.children.length - 1].position.y = 5.0;
+  // 후문은 상단 도로 레벨(y=7.0)
+  scene.children[scene.children.length - 1].position.y = 7.0;
 
   // (지상 y=5.0) 인조잔디구장 / (지하 1층 y=0~5.0) 체육관
   const fieldGroup = new THREE.Group();
@@ -828,14 +870,25 @@ function buildEnvironment() {
   track.receiveShadow = true;
   fieldGroup.add(track);
 
-  // 북측 콘크리트 스탠드 계단 (운동장과 중앙도로 사이 옹벽 스탠드)
+  // 북측 콘크리트 스탠드 계단 (인조잔디구장 y=5.0 → 중앙도로·정보기술문화센터 y=7.0 단차 연결)
   const bleacherMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 });
-  for (let s = 0; s < 4; s++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(48, 0.45, 0.9), bleacherMat);
-    step.position.set(0, 5.25 + s * 0.42, -14.2 - s * 0.8);
+  for (let s = 0; s < 5; s++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(52, 0.42, 0.85), bleacherMat);
+    step.position.set(0, 5.22 + s * 0.4, -13.8 - s * 0.75);
     step.receiveShadow = true;
     fieldGroup.add(step);
   }
+  const gymGateBox = new THREE.Mesh(
+    new THREE.BoxGeometry(5.6, 2.1, 2.8),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })
+  );
+  gymGateBox.position.set(-10, 6.2, -15.6);
+  const gymGateBadge = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.4, 1.4),
+    new THREE.MeshBasicMaterial({ color: 0xe11d74 })
+  );
+  gymGateBadge.position.set(-10, 6.4, -14.18);
+  fieldGroup.add(gymGateBox, gymGateBadge);
 
   // 인조잔디구장 ~ 스마트팜 사이 동측 다목적 마당/데크 (X: 30 ~ 41, 모래·코트 2면)
   const eastApronBase = new THREE.Mesh(
@@ -928,13 +981,13 @@ function buildEnvironment() {
 
   scene.add(fieldGroup);
 
-  // 정보기술문화센터 ↔ 우정학사 사이 울창한 숲/언덕 (농구장 뒤편 x: 4~34, z: -18~-36, y=5.0)
+  // 정보기술문화센터 ↔ 우정학사 사이 울창한 숲/언덕 (농구장 뒤편 x: 4~34, z: -18~-36, y=7.0)
   const groveMound = new THREE.Mesh(
     new THREE.SphereGeometry(1, 16, 12),
     new THREE.MeshStandardMaterial({ color: 0x36682c, roughness: 0.95 })
   );
   groveMound.scale.set(15, 4.2, 11);
-  groveMound.position.set(17, 4.6, -28);
+  groveMound.position.set(17, 6.6, -28);
   groveMound.receiveShadow = true;
   scene.add(groveMound);
 
@@ -955,13 +1008,13 @@ function buildEnvironment() {
     crown.position.y = 3.5;
     crown.castShadow = true;
     g.add(trunk, crown);
-    g.position.set(tx, 5.0, tz);
+    g.position.set(tx, 7.0, tz);
     scene.add(g);
   });
 
-  // 농구장 / 족구장 (상단 y=5.0, 숲 앞쪽)
+  // 농구장 / 족구장 (상단 y=7.0, 숲 앞쪽)
   const courtGroup = new THREE.Group();
-  courtGroup.position.set(14, 5.1, -11);
+  courtGroup.position.set(14, 7.1, -11);
   const court = new THREE.Mesh(
     new THREE.BoxGeometry(14, 0.14, 10),
     new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85 })
@@ -974,9 +1027,9 @@ function buildEnvironment() {
   courtGroup.add(court, courtLbl);
   scene.add(courtGroup);
 
-  // 아래 코스모스동산(z=-10) → 그 위에 텃밭(z=-18) → 그 위에 세로로 긴 우정학사(z=-33)
+  // 아래 코스모스동산(z=-10) → 그 위에 텃밭(z=-18) → 그 위에 세로로 긴 우정학사(z=-33), 상단 y=7.1
   const gardenGroup = new THREE.Group();
-  gardenGroup.position.set(0, 5.1, 0);
+  gardenGroup.position.set(0, 7.1, 0);
 
   const cosmosBed = new THREE.Mesh(
     new THREE.BoxGeometry(13, 0.25, 7),
@@ -1183,8 +1236,8 @@ function createRoomMesh(room, floorY, height = 2.4) {
 
 function buildMainBuilding() {
   const group = new THREE.Group();
-  // 드론 전경 기준 북서쪽 상단 대지(y=5.0): 원형 코너가 북서(-X, -Z), 날개가 동(+X)과 남(+Z)으로 뻗음
-  group.position.set(-46, 5.0, -23.5);
+  // 드론 전경 기준 북서쪽 상단 대지(y=7.0): 원형 코너가 북서(-X, -Z), 날개가 동(+X)과 남(+Z)으로 뻗음
+  group.position.set(-46, 7.0, -23.5);
   floorSystem.main.group = group;
 
   // 외관 그룹 (적갈색 벽돌 + 베이지 석재 + 원형 코너 로툰다 + 남동쪽 사선 대계단 + 옥상 골프연습장)
@@ -1262,6 +1315,7 @@ function buildMainBuilding() {
   // 본관 정면(안마당 방향) 2~3층 대형 통유리 커튼월 (실제 홈페이지 사진 반영)
   const curtainMat = new THREE.MeshPhysicalMaterial({
     map: sharedCurtainWallTex,
+    emissiveMap: sharedCurtainWallTex,
     roughness: 0.08,
     metalness: 0.25,
     reflectivity: 0.95,
@@ -1270,6 +1324,7 @@ function buildMainBuilding() {
     emissive: 0x000000,
     emissiveIntensity: 0,
   });
+  curtainMat.userData.isCurtain = true;
   windowMaterials.push(curtainMat);
 
   // 동쪽 날개 남측면(안마당) 2~3층 통유리 커튼월
@@ -1388,7 +1443,7 @@ function buildMainBuilding() {
 
 function buildITCenter() {
   const group = new THREE.Group();
-  group.position.set(-8, 5.0, -18);
+  group.position.set(-8, 7.0, -18);
   floorSystem.itcenter.group = group;
 
   const ext = new THREE.Group();
@@ -1396,52 +1451,109 @@ function buildITCenter() {
 
   const wallMat = new THREE.MeshStandardMaterial({ map: sharedPanelTex, roughness: 0.72 });
   const brickItMat = new THREE.MeshStandardMaterial({ map: sharedBrickTex, roughness: 0.8 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0xc48466, roughness: 0.75 });
-  const winMat = makeWindowMat(0x1e3a5f); // 실제 정보기술문화센터 짙은 청남색 유리창
+  const roofDarkMat = new THREE.MeshStandardMaterial({ color: 0x3f4752, roughness: 0.78 });
+  const roofWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
+  const itGoldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
+  const itSilverMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.35, roughness: 0.3 });
+  const winMat = makeWindowMat(0x1e3a5f);
 
-  // 서측 메인 블록 (4층 + 대강당 볼륨)
-  const blockW = new THREE.Mesh(new THREE.BoxGeometry(13.5, 14.8, 17), wallMat);
-  blockW.position.set(-6.5, 7.4, -1.5);
-  blockW.castShadow = blockW.receiveShadow = true;
-  blockW.userData = { focusKey: 'itcenter' };
-  ext.add(blockW);
+  // 1. 서측 4~5층 대강당 블록 (하부 크림 스톤 + 상부 피치벽돌 + 모임지붕)
+  const blockWLower = new THREE.Mesh(new THREE.BoxGeometry(13.5, 10.6, 17), wallMat);
+  blockWLower.position.set(-6.5, 5.3, -1.5);
+  blockWLower.castShadow = blockWLower.receiveShadow = true;
+  blockWLower.userData = { focusKey: 'itcenter' };
 
-  // 남동측 날개 (3층, 피치벽돌 마감)
-  const blockS = new THREE.Mesh(new THREE.BoxGeometry(16, 11.2, 9.5), brickItMat);
-  blockS.position.set(0, 5.6, 8);
-  blockS.castShadow = blockS.receiveShadow = true;
-  blockS.userData = { focusKey: 'itcenter' };
-  ext.add(blockS);
+  const blockWUpper = new THREE.Mesh(new THREE.BoxGeometry(13.5, 5.0, 17), brickItMat);
+  blockWUpper.position.set(-6.5, 13.1, -1.5);
+  blockWUpper.castShadow = blockWUpper.receiveShadow = true;
+  blockWUpper.userData = { focusKey: 'itcenter' };
 
-  // 시그니처 반원형 애프스 (세미나실 / 음악실 / 테라스)
-  const apse1 = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 11.2, 20), accentMat);
-  apse1.position.set(3, 5.6, -6.5);
-  apse1.castShadow = apse1.receiveShadow = true;
-  apse1.userData = { focusKey: 'itcenter' };
-  const apse2 = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 11.2, 20), accentMat);
-  apse2.position.set(8, 5.6, 8);
-  apse2.castShadow = apse2.receiveShadow = true;
-  apse2.userData = { focusKey: 'itcenter' };
-  ext.add(apse1, apse2);
-
-  // 창문 띠
-  [2.2, 5.8, 9.4].forEach((wy) => {
-    const w1 = new THREE.Mesh(new THREE.BoxGeometry(13.7, 1.5, 14), winMat);
-    w1.position.set(-6.5, wy, -1.5);
-    const w2 = new THREE.Mesh(new THREE.BoxGeometry(14, 1.5, 9.7), winMat);
-    w2.position.set(0, wy, 8);
-    ext.add(w1, w2);
+  // 4층 정면 중앙 크림 스톤 패널 & 5층 실버+골드 원기둥 4개 콜로네이드 (정면 사진 반영)
+  const upperFrontStone = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.6, 0.4), wallMat);
+  upperFrontStone.position.set(-6.5, 12.1, 7.1);
+  const upperSilverBand = new THREE.Mesh(new THREE.BoxGeometry(12.8, 1.5, 0.35), itSilverMat);
+  upperSilverBand.position.set(-6.5, 14.8, 7.05);
+  const eavesWin = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.2, 17.2), winMat);
+  eavesWin.position.set(-6.5, 14.8, -1.5);
+  [-11.8, -8.3, -4.7, -1.2].forEach((gx) => {
+    const gCol = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.8, 12), itGoldMat);
+    gCol.position.set(gx, 14.8, 7.25);
+    ext.add(gCol);
   });
 
-  // 4~5층 대강당 상부 지붕
-  const audRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(14.2, 1.2, 17.6),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
-  );
-  audRoof.position.set(-6.5, 15.2, -1.5);
-  ext.add(audRoof);
+  // 5층 상부 짙은 회색 사각 모임지붕 (사진 반영)
+  const audRoof = new THREE.Mesh(new THREE.ConeGeometry(11.4, 3.0, 4), roofDarkMat);
+  audRoof.rotation.y = Math.PI / 4;
+  audRoof.scale.set(1.0, 1, 1.24);
+  audRoof.position.set(-6.5, 17.1, -1.5);
+  audRoof.castShadow = true;
+  ext.add(blockWLower, blockWUpper, upperFrontStone, upperSilverBand, eavesWin, audRoof);
 
-  clickableTargets.push(blockW, blockS, apse1, apse2);
+  // 2. 남동측 3층 벽돌 날개 (1층 필로티 기둥 + 2~3층 수평 유리띠 + 흰색 평지붕)
+  const blockS = new THREE.Mesh(new THREE.BoxGeometry(15.2, 10.8, 9.5), brickItMat);
+  blockS.position.set(1.6, 5.4, 7.5);
+  blockS.castShadow = blockS.receiveShadow = true;
+  blockS.userData = { focusKey: 'itcenter' };
+  const blockSRoof = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.45, 9.7), roofWhiteMat);
+  blockSRoof.position.set(1.6, 11.0, 7.5);
+  ext.add(blockS, blockSRoof);
+
+  [1.8, 5.3, 8.4].forEach((wy) => {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(14.6, 1.45, 9.7), winMat);
+    band.position.set(1.6, wy, 7.5);
+    ext.add(band);
+  });
+  // 1층 전면 크림 기둥 5개
+  for (let cx = -4.5; cx <= 7.5; cx += 3.0) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.2, 10), wallMat);
+    col.position.set(cx, 1.6, 12.25);
+    ext.add(col);
+  }
+
+  // 3. 우측 수직 계단탑 (피치벽돌 + 수직 통유리 + 작은 박공 지붕)
+  const stairTower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 12.4, 9.8), brickItMat);
+  stairTower.position.set(8.2, 6.2, 7.5);
+  stairTower.castShadow = true;
+  const stairGlass = new THREE.Mesh(new THREE.BoxGeometry(1.4, 10.8, 10.0), makeWindowMat(0x1f6f78));
+  stairGlass.position.set(8.2, 6.0, 7.5);
+  const stairCap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.4, 4), roofDarkMat);
+  stairCap.rotation.y = Math.PI / 4;
+  stairCap.scale.set(0.95, 1, 2.2);
+  stairCap.position.set(8.2, 13.1, 7.5);
+  ext.add(stairTower, stairGlass, stairCap);
+
+  // 4. 좌측 전면 2층 반원형 애프스 (세미나실 + 3층 야외 테라스)
+  const apseL = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 7.2, 22), brickItMat);
+  apseL.position.set(-6.5, 3.6, 8.2);
+  apseL.castShadow = apseL.receiveShadow = true;
+  apseL.userData = { focusKey: 'itcenter' };
+  [1.8, 5.2].forEach((wy) => {
+    const rWin = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 1.4, 22), winMat);
+    rWin.position.set(-6.5, wy, 8.2);
+    ext.add(rWin);
+  });
+  const apseLTop = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.65, 0.5, 22), roofWhiteMat);
+  apseLTop.position.set(-6.5, 7.4, 8.2);
+
+  // 5. 우측 끝 2층 반원형 애프스 (음악실 + 3층 테라스)
+  const apseR = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 7.2, 22), brickItMat);
+  apseR.position.set(9.6, 3.6, 7.5);
+  apseR.castShadow = apseR.receiveShadow = true;
+  apseR.userData = { focusKey: 'itcenter' };
+  [1.8, 5.2].forEach((wy) => {
+    const rWin = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 1.4, 22), winMat);
+    rWin.position.set(9.6, wy, 7.5);
+    ext.add(rWin);
+  });
+  const apseRTop = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.65, 0.5, 22), roofWhiteMat);
+  apseRTop.position.set(9.6, 7.4, 7.5);
+
+  // 6. 정면 1층 출입구 골드 캐노피 (정면 사진 반영)
+  const itCanopy = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.38, 2.4), itGoldMat);
+  itCanopy.position.set(-2.5, 3.2, 12.2);
+
+  ext.add(apseL, apseLTop, apseR, apseRTop, itCanopy);
+  clickableTargets.push(blockWLower, blockWUpper, blockS, apseL, apseR);
   group.add(ext);
 
   // 층별 평면도 그룹 생성
@@ -1564,9 +1676,9 @@ function buildDormsAndSmartFarm() {
   hakbong.add(hTyp);
   scene.add(hakbong);
 
-  // 2. 우정학사 (여학생 생활관) - 코스모스동산(z=-10) → 텃밭(z=-18) → 우정학사(z=-33), 세로(Z축)로 긴 4층 건물
+  // 2. 우정학사 (여학생 생활관) - 코스모스동산(z=-10) → 텃밭(z=-18) → 우정학사(z=-33), 상단 y=7.0
   const woojung = new THREE.Group();
-  woojung.position.set(46, 5.0, -33);
+  woojung.position.set(46, 7.0, -33);
   const wWall = new THREE.MeshStandardMaterial({ map: sharedWoojungTex, roughness: 0.72 });
   const wWin = makeWindowMat(0x93c5fd);
 
@@ -1834,22 +1946,30 @@ document.querySelectorAll('[data-time]').forEach((btn) => {
       sunLight.intensity = 1.35;
       sunLight.position.set(-70, 26, 40);
       hemiLight.intensity = 0.65;
-      scene.environmentIntensity = 0.3;
+      scene.environmentIntensity = 0.28;
       bloomPass.enabled = true;
-      bloomPass.strength = 0.3;
-      windowMaterials.forEach((m) => { m.emissive.setHex(0xfef08a); m.emissiveIntensity = 0.4; });
+      bloomPass.strength = 0.15;
+      bloomPass.threshold = 0.9;
+      windowMaterials.forEach((m) => {
+        m.emissive.setHex(0xffb74d);
+        m.emissiveIntensity = m.userData.isCurtain ? 0.14 : 0.25;
+      });
     } else {
       scene.background.setHex(0x0b1120);
       scene.fog.color.setHex(0x0b1120);
-      sunLight.color.setHex(0x93c5fd);
-      sunLight.intensity = 0.45;
+      sunLight.color.setHex(0x64748b);
+      sunLight.intensity = 0.28;
       sunLight.position.set(-40, 60, -30);
-      hemiLight.intensity = 0.35;
-      scene.environmentIntensity = 0.16;
+      hemiLight.intensity = 0.22;
+      scene.environmentIntensity = 0.08;
       bloomPass.enabled = true;
-      bloomPass.strength = 0.6;
-      bloomPass.threshold = 0.72;
-      windowMaterials.forEach((m) => { m.emissive.setHex(0xfde047); m.emissiveIntensity = 1.15; });
+      bloomPass.strength = 0.34;
+      bloomPass.radius = 0.32;
+      bloomPass.threshold = 0.85;
+      windowMaterials.forEach((m) => {
+        m.emissive.setHex(0xe0f2fe);
+        m.emissiveIntensity = m.userData.isCurtain ? 0.85 : 1.75;
+      });
     }
   });
 });
