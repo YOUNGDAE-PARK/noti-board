@@ -49,9 +49,9 @@ const BUILDING_INFO = {
   woojung: {
     title: '우정학사 (여학생 생활관)',
     subtitle: '제2생활관 · 총 50실',
-    desc: '캠퍼스 북동쪽 끝에 남북 방향으로 길게 배치된 4층 건물로 숙실 33실, 세면실·샤워실·휴게실 등을 갖추고 있으며, 서쪽 옆에 텃밭·코스모스동산·주차장이 있습니다.',
-    camPos: [28, 29, -4],
-    target: [47, 10, -21],
+    desc: '코스모스동산 → 텃밭 위쪽(북동쪽 최상단)에 세로로 길게 배치된 4층 건물로 숙실 33실, 세면실·샤워실·휴게실 등을 갖추고 있습니다.',
+    camPos: [26, 30, -10],
+    target: [46, 10, -33],
   },
   field: {
     title: '인조잔디구장 & 지하 1층 체육관',
@@ -63,9 +63,9 @@ const BUILDING_INFO = {
   smartfarm: {
     title: '스마트팜 (첨단유리온실)',
     subtitle: '스마트팜 · 총 9실',
-    desc: '인조잔디구장 동쪽에 위치한 첨단 유리온실로 환경제어실(1), 재배실(3), 양액실·보일러실(1), 전기실(1) 등으로 구성됩니다.',
-    camPos: [48, 27, 46],
-    target: [46, 8, 14],
+    desc: '인조잔디구장 동쪽 다목적 콘크리트 마당 너머에 위치한 첨단 유리온실로 환경제어실(1), 재배실(3), 양액실·보일러실(1), 전기실(1) 등으로 구성됩니다.',
+    camPos: [54, 27, 46],
+    target: [53, 8, 14],
   },
   cosmos: {
     title: '농구장·족구장 · 텃밭 · 코스모스동산',
@@ -265,9 +265,9 @@ const WOOJUNG_FLOORS = {
     label: '기준층 내부 (6인실·휴게실)',
     y: 5.2,
     rooms: [
-      { name: '여학생 숙실 (6인실 A)', type: 'class', furn: 'dorm', x: 0, z: -6.5, w: 10, d: 6.5 },
-      { name: '여학생 숙실 (6인실 B)', type: 'class', furn: 'dorm', x: 0, z: 0.5, w: 10, d: 6.5 },
-      { name: '휴게실·세면실·샤워실', type: 'amenity', furn: 'cafeteria', x: 0, z: 7.2, w: 10, d: 5.5 },
+      { name: '여학생 숙실 (6인실 A)', type: 'class', furn: 'dorm', x: 0, z: -6.5, w: 9.5, d: 6.5 },
+      { name: '여학생 숙실 (6인실 B)', type: 'class', furn: 'dorm', x: 0, z: 0.5, w: 9.5, d: 6.5 },
+      { name: '휴게실·세면실·샤워실', type: 'amenity', furn: 'cafeteria', x: 0, z: 7.2, w: 9.5, d: 5.5 },
     ],
   },
 };
@@ -627,12 +627,12 @@ function buildEnvironment() {
   lowerPlaza.receiveShadow = true;
   scene.add(lowerPlaza);
 
-  // 상단 캠퍼스 대지 (본관·정보기술문화센터·농구장·우정학사 레벨: y=5.0)
+  // 상단 캠퍼스 대지 (본관·정보기술문화센터·농구장·우정학사 레벨: y=5.0, Z: -46 ~ -1.2)
   const upperTerrace = new THREE.Mesh(
-    new THREE.BoxGeometry(142, 5.0, 44),
+    new THREE.BoxGeometry(142, 5.0, 44.8),
     new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
   );
-  upperTerrace.position.set(4, 2.5, -18);
+  upperTerrace.position.set(4, 2.5, -23.6);
   upperTerrace.receiveShadow = true;
   scene.add(upperTerrace);
 
@@ -657,10 +657,10 @@ function buildEnvironment() {
   parkLbl.position.set(3, 2.4, 33.5);
   scene.add(parkLbl);
 
-  for (let px = 22; px <= 39; px += 2.8) {
+  for (let px = 24; px <= 54; px += 2.8) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3.4), stripeMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(px, 5.06, -28.5);
+    line.position.set(px, 5.06, -44.2);
     scene.add(line);
   }
 
@@ -688,14 +688,14 @@ function buildEnvironment() {
   uphillLbl.position.set(-28, 5.2, 16);
   scene.add(uphillLbl);
 
-  // 광덕산 자락 (북측 산지 언덕 + 숲)
+  // 광덕산 자락 (북측 산지 언덕 — 상단 대지 z=-46 뒤쪽으로 배치)
   const hillMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.95 });
   const hills = [
-    [-65, 16, -64, 58, 34, 42],
-    [-10, 22, -72, 74, 44, 48],
-    [48, 18, -68, 66, 38, 44],
-    [-88, 12, -25, 36, 24, 56],
-    [92, 10, -28, 36, 20, 52],
+    [-65, 18, -92, 58, 36, 40],
+    [-8, 24, -98, 74, 44, 42],
+    [48, 20, -96, 62, 38, 40],
+    [-108, 14, -30, 36, 24, 54],
+    [108, 12, -28, 36, 20, 52],
   ];
   for (const [x, y, z, rx, ry, rz] of hills) {
     const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), hillMat);
@@ -829,7 +829,16 @@ function buildEnvironment() {
     fieldGroup.add(step);
   }
 
-  // 운동장 서측·남측 파란색 안전 펜스 (실제 홈페이지 전경 반영)
+  // 인조잔디구장 ~ 스마트팜 사이 동측 다목적 콘크리트 마당/데크 (X: 30 ~ 41, 빈 구덩이 없이 평탄)
+  const eastApronBase = new THREE.Mesh(
+    new THREE.BoxGeometry(11, 5.0, 32),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 })
+  );
+  eastApronBase.position.set(33.5, 2.5, 0);
+  eastApronBase.receiveShadow = true;
+  fieldGroup.add(eastApronBase);
+
+  // 운동장 서측·남측·동측 파란색 안전 펜스 (실제 홈페이지 전경 반영)
   const fenceMat = new THREE.MeshStandardMaterial({
     color: 0x2563eb,
     wireframe: true,
@@ -838,9 +847,11 @@ function buildEnvironment() {
   });
   const westFence = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 32), fenceMat);
   westFence.position.set(-28, 6.2, 0);
-  const southFence = new THREE.Mesh(new THREE.BoxGeometry(56, 2.2, 0.15), fenceMat);
-  southFence.position.set(0, 6.2, 16);
-  fieldGroup.add(westFence, southFence);
+  const eastFence = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 32), fenceMat);
+  eastFence.position.set(39, 6.2, 0);
+  const southFence = new THREE.Mesh(new THREE.BoxGeometry(67, 2.2, 0.15), fenceMat);
+  southFence.position.set(5.5, 6.2, 16);
+  fieldGroup.add(westFence, eastFence, southFence);
 
   const turf = new THREE.Mesh(
     new THREE.PlaneGeometry(50, 26),
@@ -900,9 +911,40 @@ function buildEnvironment() {
 
   scene.add(fieldGroup);
 
-  // 농구장 / 족구장 (상단 y=5.0)
+  // 정보기술문화센터 ↔ 우정학사 사이 울창한 숲/언덕 (농구장 뒤편 x: 4~34, z: -18~-36, y=5.0)
+  const groveMound = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0x36682c, roughness: 0.95 })
+  );
+  groveMound.scale.set(15, 4.2, 11);
+  groveMound.position.set(17, 4.6, -28);
+  groveMound.receiveShadow = true;
+  scene.add(groveMound);
+
+  const groveCoords = [
+    [4, -22], [8, -20], [12, -21], [18, -20], [24, -21], [29, -22],
+    [3, -27], [9, -26], [15, -26], [21, -25], [27, -27], [32, -26],
+    [6, -32], [12, -33], [18, -32], [24, -33], [30, -32], [15, -37], [22, -37],
+  ];
+  groveCoords.forEach(([tx, tz], idx) => {
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.2, 6), trunkMat);
+    trunk.position.y = 1.1;
+    trunk.castShadow = true;
+    const crown = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(2.3 + (idx % 3) * 0.45, 0),
+      idx % 2 === 0 ? leafMat1 : leafMat2
+    );
+    crown.position.y = 3.5;
+    crown.castShadow = true;
+    g.add(trunk, crown);
+    g.position.set(tx, 5.0, tz);
+    scene.add(g);
+  });
+
+  // 농구장 / 족구장 (상단 y=5.0, 숲 앞쪽)
   const courtGroup = new THREE.Group();
-  courtGroup.position.set(14, 5.1, -14);
+  courtGroup.position.set(14, 5.1, -11);
   const court = new THREE.Mesh(
     new THREE.BoxGeometry(14, 0.14, 10),
     new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85 })
@@ -915,19 +957,19 @@ function buildEnvironment() {
   courtGroup.add(court, courtLbl);
   scene.add(courtGroup);
 
-  // 코스모스동산(x=28, z=-12) & 텃밭(x=45, z=-8, 우정학사와 스마트팜 사이)
+  // 아래 코스모스동산(z=-10) → 그 위에 텃밭(z=-18) → 그 위에 세로로 긴 우정학사(z=-33)
   const gardenGroup = new THREE.Group();
   gardenGroup.position.set(0, 5.1, 0);
 
   const cosmosBed = new THREE.Mesh(
-    new THREE.BoxGeometry(10, 0.25, 9),
+    new THREE.BoxGeometry(13, 0.25, 7),
     new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.95 })
   );
-  cosmosBed.position.set(28, 0.05, -12);
+  cosmosBed.position.set(46, 0.05, -10);
   const flowerColors = [0xf472b6, 0xec4899, 0xfbcfe8, 0xffffff];
   for (let i = 0; i < 36; i++) {
-    const fx = 28 + ((i % 6) - 2.5) * 1.4;
-    const fz = -12 + (Math.floor(i / 6) - 2.5) * 1.25;
+    const fx = 46 + ((i % 6) - 2.5) * 1.9;
+    const fz = -10 + (Math.floor(i / 6) - 2.5) * 1.05;
     const fl = new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.4, 0),
       new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.8 })
@@ -937,29 +979,29 @@ function buildEnvironment() {
   }
 
   const farmBed = new THREE.Mesh(
-    new THREE.BoxGeometry(11, 0.35, 7),
+    new THREE.BoxGeometry(13, 0.35, 7),
     new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
   );
-  farmBed.position.set(45, 0.1, -9.5);
-  [-3.6, -1.2, 1.2, 3.6].forEach((rx) => {
+  farmBed.position.set(46, 0.1, -18);
+  [-4.2, -1.4, 1.4, 4.2].forEach((rx) => {
     const row = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 0.3, 5.4),
+      new THREE.BoxGeometry(1.5, 0.3, 5.4),
       new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.85 })
     );
-    row.position.set(45 + rx, 0.38, -9.5);
+    row.position.set(46 + rx, 0.38, -18);
     gardenGroup.add(row);
   });
   const farmFence = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(11.2, 0.7, 7.2)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(13.2, 0.7, 7.2)),
     new THREE.LineBasicMaterial({ color: 0xd97706 })
   );
-  farmFence.position.set(45, 0.35, -9.5);
+  farmFence.position.set(46, 0.35, -18);
   gardenGroup.add(farmFence);
 
   const cLbl = createLabelSprite('코스모스동산', 'rgba(131,24,67,0.88)', '#fdf2f8', 0.8);
-  cLbl.position.set(28, 2.8, -12);
+  cLbl.position.set(46, 2.8, -10);
   const fLbl = createLabelSprite('텃밭', 'rgba(54,83,20,0.88)', '#f7fee7', 0.85);
-  fLbl.position.set(45, 3.0, -9.5);
+  fLbl.position.set(46, 3.0, -18);
   gardenGroup.add(cosmosBed, farmBed, cLbl, fLbl);
   scene.add(gardenGroup);
 }
@@ -1481,9 +1523,9 @@ function buildDormsAndSmartFarm() {
   hakbong.add(hTyp);
   scene.add(hakbong);
 
-  // 2. 우정학사 (여학생 생활관) - 북동측 끝 상단 대지(y=5.0), 남북(Z축) 방향으로 긴 4층 모던 건물
+  // 2. 우정학사 (여학생 생활관) - 코스모스동산(z=-10) → 텃밭(z=-18) → 우정학사(z=-33), 세로(Z축)로 긴 4층 건물
   const woojung = new THREE.Group();
-  woojung.position.set(47, 5.0, -24);
+  woojung.position.set(46, 5.0, -33);
   const wWall = new THREE.MeshStandardMaterial({ map: sharedWoojungTex, roughness: 0.72 });
   const wWin = makeWindowMat(0x93c5fd);
 
@@ -1521,9 +1563,15 @@ function buildDormsAndSmartFarm() {
   woojung.add(wTyp);
   scene.add(woojung);
 
-  // 3. 스마트팜 (첨단유리온실) - 운동장 동쪽(y=4.5), 반투명 유리 박공 온실 + 내부 재배 베드
+  // 3. 스마트팜 (첨단유리온실) - 운동장 동측 콘크리트 마당 너머(x=53, y=4.5), 반투명 유리 박공 온실
   const farm = new THREE.Group();
-  farm.position.set(46, 4.5, 14);
+  farm.position.set(53, 4.5, 14);
+  const farmDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(21, 4.5, 24),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
+  );
+  farmDeck.position.y = -2.25;
+  farm.add(farmDeck);
 
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xe0f2fe,
