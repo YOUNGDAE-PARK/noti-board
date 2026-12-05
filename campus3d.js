@@ -1234,6 +1234,54 @@ function createRoomMesh(room, floorY, height = 2.4) {
   return { mesh: floorMesh, group: roomGroup, lbl };
 }
 
+function createGableRoofGeo(spanWidth, height, ridgeLength, ridgeAxis = 'z') {
+  const sh = new THREE.Shape();
+  sh.moveTo(-spanWidth / 2, 0);
+  sh.lineTo(spanWidth / 2, 0);
+  sh.lineTo(0, height);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: ridgeLength, bevelEnabled: false });
+  geo.translate(0, 0, -ridgeLength / 2);
+  if (ridgeAxis === 'x') {
+    geo.rotateY(Math.PI / 2);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createHippedRoofGeo(width, depth, height, ridgeZ = 4.2) {
+  const hw = width / 2;
+  const hd = depth / 2;
+  const hr = ridgeZ / 2;
+  // 4 base corners + 2 ridge vertices (Z-axis ridge)
+  const FL = [-hw, 0, hd];
+  const FR = [hw, 0, hd];
+  const BR = [hw, 0, -hd];
+  const BL = [-hw, 0, -hd];
+  const RF = [0, height, hr];
+  const RB = [0, height, -hr];
+
+  const positions = new Float32Array([
+    // Front hip triangle
+    ...FL, ...FR, ...RF,
+    // Back hip triangle
+    ...BR, ...BL, ...RB,
+    // Left trapezoid (2 triangles)
+    ...BL, ...FL, ...RF,
+    ...BL, ...RF, ...RB,
+    // Right trapezoid (2 triangles)
+    ...FR, ...BR, ...RB,
+    ...FR, ...RB, ...RF,
+    // Bottom cap
+    ...FL, ...BL, ...BR,
+    ...FL, ...BR, ...FR,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function buildMainBuilding() {
   const group = new THREE.Group();
   // 드론 전경 기준 북서쪽 상단 대지(y=7.0): 원형 코너가 북서(-X, -Z), 날개가 동(+X)과 남(+Z)으로 뻗음
@@ -1246,29 +1294,168 @@ function buildMainBuilding() {
 
   const brickMat = new THREE.MeshStandardMaterial({ map: sharedBrickTex, roughness: 0.8 });
   const stoneMat = new THREE.MeshStandardMaterial({ map: sharedPanelTex, roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
+  const retainMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.82 }); // 밝은 화강석/베이지 축대 벽돌
+  const lawnMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x5c3a2e, roughness: 0.75 });
   const winMat = makeWindowMat(0x1f6f78); // 실제 본관 청록색 반사 커튼월
 
-  // 동쪽 날개 (+X 방향)
-  const wingN = new THREE.Mesh(new THREE.BoxGeometry(19, 10.6, 9.5), brickMat);
-  wingN.position.set(9.5, 5.3, -1);
+  // 1. 기단부 단차(2m): 남동쪽 모서리를 45도로 모따기(chamfer)한 안마당 옹벽 + 노출된 45도 사선 대계단 + 좌우 경사 잔디 언덕
+  const createCourtyardShape = (size = 16.5, chamferSum = 22.0) => {
+    const c = size - (size * 2 - chamferSum); // 모따기 시작 좌표 (예: 22 - 16.5 = 5.5)
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0);
+    sh.lineTo(size, 0);
+    sh.lineTo(size, c);
+    sh.lineTo(c, size);
+    sh.lineTo(0, size);
+    sh.closePath();
+    return sh;
+  };
+
+  // 모따기된 기단 옹벽 (XZ 평면에 눕혀서 y: 0 ~ 2.0 생성)
+  const baseGeo = new THREE.ExtrudeGeometry(createCourtyardShape(16.8, 22.2), {
+    depth: 2.0,
+    bevelEnabled: false,
+  });
+  baseGeo.rotateX(Math.PI / 2);
+  baseGeo.translate(0, 2.0, 0);
+  const courtyardBase = new THREE.Mesh(baseGeo, retainMat);
+  courtyardBase.receiveShadow = true;
+  courtyardBase.castShadow = true;
+  ext.add(courtyardBase);
+
+  // 대계단 좌·우측 돌출 석축 + 경사 잔디 언덕 (대계단을 양옆에서 감싸는 형태)
+  const makeFlankLawn = (cx, cz, rotY) => {
+    const g = new THREE.Group();
+    const stoneWall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.65, 4.6), retainMat);
+    stoneWall.position.y = 0.325;
+    // 경사 잔디면
+    const slope = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.35, 4.5), lawnMat);
+    slope.position.set(0, 1.1, -0.15);
+    slope.rotation.x = 0.26;
+    g.add(stoneWall, slope);
+    g.position.set(cx, 0, cz);
+    g.rotation.y = rotY;
+    return g;
+  };
+  ext.add(makeFlankLawn(15.2, 8.2, Math.PI / 4));
+  ext.add(makeFlankLawn(8.2, 15.2, Math.PI / 4));
+
+  // 잔디 언덕 위 소나무
+  [[14.6, 7.6], [12.8, 5.8], [7.6, 14.6], [5.8, 12.8]].forEach(([px, pz]) => {
+    const pTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.2, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
+    pTrunk.position.set(px, 2.3, pz);
+    const pCrown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshStandardMaterial({ color: 0x2f6e2b, roughness: 0.85 }));
+    pCrown.scale.set(1.25, 0.7, 1.25);
+    pCrown.position.set(px, 3.1, pz);
+    ext.add(pTrunk, pCrown);
+  });
+
+  // 중앙 45도 사선 화강석 대계단 (10단: 모따기 경계 (11.1, 11.1, y=2.0) 바깥쪽 (15.1, 15.1, y=0)으로 완전히 노출!)
+  const stairStoneMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
+  for (let s = 0; s < 10; s++) {
+    const stepH = 2.0 - s * 0.2;
+    const dist = 11.25 + s * 0.42;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(9.6, stepH, 0.65), stairStoneMat);
+    step.position.set(dist, stepH / 2, dist);
+    step.rotation.y = Math.PI / 4;
+    step.castShadow = true;
+    step.receiveShadow = true;
+    ext.add(step);
+  }
+  // 대계단 좌우 화강석 소맷돌(난간 턱)
+  [-4.95, 4.95].forEach((offset) => {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 6.2), stairStoneMat);
+    const rad = Math.PI / 4;
+    cheek.position.set(
+      13.15 + offset * Math.cos(rad),
+      1.15,
+      13.15 - offset * Math.sin(rad)
+    );
+    cheek.rotation.y = rad;
+    cheek.rotation.x = 0.32;
+    ext.add(cheek);
+  });
+
+  // 2. 본관 건물 본체 그룹 (단차 y=2.0 위 배치, 하부 기단은 도로 y=0까지 밀착)
+  const bldg = new THREE.Group();
+  bldg.position.y = 2.0;
+
+  // 커튼월 재질 (양 날개 전면 및 4층 계단탑 수직 통유리 공용)
+  const curtainMat = new THREE.MeshPhysicalMaterial({
+    map: sharedCurtainWallTex,
+    emissiveMap: sharedCurtainWallTex,
+    roughness: 0.08,
+    metalness: 0.25,
+    reflectivity: 0.95,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.08,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+  });
+  curtainMat.userData.isCurtain = true;
+  windowMaterials.push(curtainMat);
+
+  // 동쪽 날개 (+X 방향, 도로면 y=-2.0부터 밀착) + 4층 수직 통유리 계단탑 + 최외곽 3층 반원형 벽돌 동
+  const wingN = new THREE.Mesh(new THREE.BoxGeometry(17.5, 12.6, 9.5), brickMat);
+  wingN.position.set(8.8, 4.3, -1);
   wingN.castShadow = wingN.receiveShadow = true;
   wingN.userData = { focusKey: 'main' };
-  ext.add(wingN);
 
-  // 남쪽 날개 (+Z 방향)
-  const wingE = new THREE.Mesh(new THREE.BoxGeometry(9.5, 10.6, 18), brickMat);
-  wingE.position.set(-2, 5.3, 9.5);
+  const endTowerN = new THREE.Mesh(new THREE.BoxGeometry(4.0, 14.4, 9.8), brickMat);
+  endTowerN.position.set(17.6, 5.2, -1);
+  endTowerN.castShadow = true;
+  const endTowerNGlass = new THREE.Mesh(new THREE.BoxGeometry(3.2, 10.2, 0.38), curtainMat);
+  endTowerNGlass.position.set(17.6, 6.6, 3.85);
+  const endTowerNDoor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.4, 0.38), winMat);
+  endTowerNDoor.position.set(17.6, -0.7, 3.85);
+  const endRoofN = new THREE.Mesh(createGableRoofGeo(4.4, 1.15, 10.2, 'z'), roofMat);
+  endRoofN.position.set(17.6, 12.4, -1);
+  endRoofN.castShadow = true;
+
+  const endApseN = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 12.2, 20), brickMat);
+  endApseN.position.set(20.8, 4.1, -1);
+  endApseN.castShadow = true;
+  [1.8, 5.2, 8.4].forEach((wy) => {
+    const rw = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 1.2, 20), winMat);
+    rw.position.set(20.8, wy, -1);
+    bldg.add(rw);
+  });
+  bldg.add(wingN, endTowerN, endTowerNGlass, endTowerNDoor, endRoofN, endApseN);
+
+  // 남쪽 날개 (+Z 방향, 도로면 y=-2.0부터 밀착) + 4층 수직 통유리 계단탑 + 최외곽 3층 반원형 벽돌 동
+  const wingE = new THREE.Mesh(new THREE.BoxGeometry(9.5, 12.6, 17.0), brickMat);
+  wingE.position.set(-2, 4.3, 8.8);
   wingE.castShadow = wingE.receiveShadow = true;
   wingE.userData = { focusKey: 'main' };
-  ext.add(wingE);
 
-  // 원형 코너 로툰다 + 실버 알루미늄 외장 + 글래스 커튼월 띠 + 상부 유리 돔 (홈페이지·기사 사진 반영)
+  const endTowerE = new THREE.Mesh(new THREE.BoxGeometry(9.8, 14.4, 4.0), brickMat);
+  endTowerE.position.set(-2, 5.2, 17.4);
+  endTowerE.castShadow = true;
+  const endTowerEGlass = new THREE.Mesh(new THREE.BoxGeometry(0.38, 10.2, 3.2), curtainMat);
+  endTowerEGlass.position.set(2.85, 6.6, 17.4);
+  const endTowerEDoor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.4, 2.8), winMat);
+  endTowerEDoor.position.set(2.85, -0.7, 17.4);
+  const endRoofE = new THREE.Mesh(createGableRoofGeo(4.4, 1.15, 10.2, 'x'), roofMat);
+  endRoofE.position.set(-2, 12.4, 17.4);
+  endRoofE.castShadow = true;
+
+  const endApseE = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 12.2, 20), brickMat);
+  endApseE.position.set(-2, 4.1, 20.6);
+  endApseE.castShadow = true;
+  [1.8, 5.2, 8.4].forEach((wy) => {
+    const rw = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 1.2, 20), winMat);
+    rw.position.set(-2, wy, 20.6);
+    bldg.add(rw);
+  });
+  bldg.add(wingE, endTowerE, endTowerEGlass, endTowerEDoor, endRoofE, endApseE);
+
+  // 원형 코너 로툰다 + 실버 알루미늄 외장 + 글래스 커튼월 띠 + 상부 유리 돔
   const silverMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.32, roughness: 0.32 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.78, roughness: 0.25 });
 
-  const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 11.4, 24), brickMat);
-  rotunda.position.set(-1.5, 5.7, -0.5);
+  const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 13.4, 24), brickMat);
+  rotunda.position.set(-1.5, 4.7, -0.5);
   rotunda.castShadow = rotunda.receiveShadow = true;
   rotunda.userData = { focusKey: 'main' };
 
@@ -1285,9 +1472,9 @@ function buildMainBuilding() {
     winMat
   );
   rotundaDome.position.set(-1.5, 11.4, -0.5);
-  ext.add(rotunda, rotundaSilver, rotundaGoldBand, rotundaGoldTop, rotundaGlass, rotundaDome);
+  bldg.add(rotunda, rotundaSilver, rotundaGoldBand, rotundaGoldTop, rotundaGlass, rotundaDome);
 
-  // 본관 정면 중앙 2층 디미고 '@' 로고 엠블럼 (상하 골드 띠 4.0~6.4 사이에 잘림 없이 배치)
+  // 본관 정면 중앙 2층 디미고 '@' 로고 엠블럼
   const logoPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(1.9, 1.9),
     new THREE.MeshBasicMaterial({ map: sharedDimigoLogoTex, transparent: true, side: THREE.DoubleSide })
@@ -1295,64 +1482,53 @@ function buildMainBuilding() {
   logoPlane.position.set(3.65, 5.2, 4.65);
   logoPlane.rotation.y = Math.PI / 4;
   logoPlane.renderOrder = 2;
-  ext.add(logoPlane);
+  bldg.add(logoPlane);
 
-  // 정문 앞 적갈색 보도블록 안마당 테라스 광장 + 바닥 '@' 모자이크 로고 (항공사진 반영)
+  // 정문 앞 적갈색 보도블록 안마당 테라스 광장 (대계단 위쪽을 덮지 않도록 동일하게 45도 모따기) + 바닥 '@' 모자이크 로고
+  const terraceGeo = new THREE.ExtrudeGeometry(createCourtyardShape(16.6, 22.0), {
+    depth: 0.14,
+    bevelEnabled: false,
+  });
+  terraceGeo.rotateX(Math.PI / 2);
+  terraceGeo.translate(0, 0.14, 0);
   const terrace = new THREE.Mesh(
-    new THREE.BoxGeometry(13, 0.7, 11),
+    terraceGeo,
     new THREE.MeshStandardMaterial({ color: 0xb55d4c, roughness: 0.88 })
   );
-  terrace.position.set(8.5, 0.35, 9.5);
   terrace.receiveShadow = true;
   const courtyardLogo = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 5.2),
-    new THREE.MeshBasicMaterial({ map: sharedDimigoLogoTex, transparent: true, opacity: 0.75 })
+    new THREE.PlaneGeometry(4.6, 4.6),
+    new THREE.MeshBasicMaterial({ map: sharedDimigoLogoTex, transparent: true, opacity: 0.72 })
   );
   courtyardLogo.rotation.x = -Math.PI / 2;
-  courtyardLogo.position.set(8.8, 0.72, 9.8);
-  ext.add(terrace, courtyardLogo);
+  courtyardLogo.position.set(7.6, 0.16, 7.6);
+  bldg.add(terrace, courtyardLogo);
 
-  // 본관 정면(안마당 방향) 2~3층 대형 통유리 커튼월 (실제 홈페이지 사진 반영)
-  const curtainMat = new THREE.MeshPhysicalMaterial({
-    map: sharedCurtainWallTex,
-    emissiveMap: sharedCurtainWallTex,
-    roughness: 0.08,
-    metalness: 0.25,
-    reflectivity: 0.95,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.08,
-    emissive: 0x000000,
-    emissiveIntensity: 0,
-  });
-  curtainMat.userData.isCurtain = true;
-  windowMaterials.push(curtainMat);
+  const curtainN = new THREE.Mesh(new THREE.BoxGeometry(13.0, 6.8, 0.35), curtainMat);
+  curtainN.position.set(9.2, 6.6, 3.8);
+  const curtainE = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6.8, 12.8), curtainMat);
+  curtainE.position.set(2.8, 6.6, 9.4);
 
-  // 동쪽 날개 남측면(안마당) 2~3층 통유리 커튼월
-  const curtainN = new THREE.Mesh(new THREE.BoxGeometry(15.2, 6.8, 0.35), curtainMat);
-  curtainN.position.set(10.0, 6.6, 3.8);
-  // 남쪽 날개 동측면(안마당) 2~3층 통유리 커튼월
-  const curtainE = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6.8, 14.5), curtainMat);
-  curtainE.position.set(2.8, 6.6, 10.2);
-  // 1층 중앙 정문 유리 출입구 + 베이지/골드 캐노피 + 황금 원기둥 2개
+  // 1층 중앙 정문 유리 출입구 + 골드 캐노피 + 2층까지 솟은 황금 원기둥 2개
   const entranceGlass = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.0, 0.4), curtainMat);
   entranceGlass.position.set(2.6, 1.5, 3.8);
   entranceGlass.rotation.y = Math.PI / 4;
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.38, 3.4), silverMat);
-  canopy.position.set(3.4, 3.3, 4.6);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.38, 3.4), goldMat);
+  canopy.position.set(3.4, 3.0, 4.6);
   canopy.rotation.y = Math.PI / 4;
-  const col1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.3, 14), goldMat);
-  col1.position.set(2.5, 1.65, 5.6);
+  const col1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 4.2, 14), goldMat);
+  col1.position.set(2.5, 2.1, 5.6);
   const col2 = col1.clone();
-  col2.position.set(5.0, 1.65, 3.1);
-  ext.add(curtainN, curtainE, entranceGlass, canopy, col1, col2);
+  col2.position.set(5.0, 2.1, 3.1);
+  bldg.add(curtainN, curtainE, entranceGlass, canopy, col1, col2);
 
-  // 외측면 창문 띠 (안마당 커튼월과 겹치지 않도록 외측 방향 오프셋)
+  // 외측면 및 1층 창문 띠
   [2.0, 5.4, 8.6].forEach((wy) => {
     const wN = new THREE.Mesh(new THREE.BoxGeometry(16.5, 1.3, 9.2), winMat);
     wN.position.set(9.5, wy, -1.3);
     const wE = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.3, 15.5), winMat);
     wE.position.set(-2.3, wy, 9.5);
-    ext.add(wN, wE);
+    bldg.add(wN, wE);
   });
 
   // 지붕 파라펫
@@ -1360,19 +1536,7 @@ function buildMainBuilding() {
   roofN.position.set(9.5, 10.9, -1);
   const roofE = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.7, 18.6), roofMat);
   roofE.position.set(-2, 10.9, 9.5);
-  ext.add(roofN, roofE);
-
-  // 사선 대계단 출입구 (남동쪽 안마당)
-  for (let s = 0; s < 5; s++) {
-    const step = new THREE.Mesh(
-      new THREE.BoxGeometry(8 - s * 0.4, 0.4, 1.2),
-      stoneMat
-    );
-    step.position.set(6.5 - s * 0.7, 0.2 + s * 0.35, 6.5 - s * 0.7);
-    step.rotation.y = Math.PI / 4;
-    step.receiveShadow = true;
-    ext.add(step);
-  }
+  bldg.add(roofN, roofE);
 
   // (옥상) 골프연습장 (남쪽/전면 지붕측 그린 네트 케이지)
   const golfCage = new THREE.Mesh(
@@ -1387,14 +1551,16 @@ function buildMainBuilding() {
   golfFloor.position.set(-2, 11.3, 11.5);
   const golfLbl = createLabelSprite('(옥상) 골프연습장', 'rgba(20,83,45,0.88)', '#dcfce7', 0.75);
   golfLbl.position.set(-2, 15.8, 11.5);
-  ext.add(golfCage, golfFloor, golfLbl);
+  bldg.add(golfCage, golfFloor, golfLbl);
 
+  ext.add(bldg);
   clickableTargets.push(wingN, wingE, rotunda);
   group.add(ext);
 
-  // 층별 평면도 그룹 생성 (평면도 좌표계를 북서 코너 기준 남동 열림으로 90도 회전 정렬)
+  // 층별 평면도 그룹 생성 (단차 y=2.0 반영)
   Object.entries(MAIN_FLOORS).forEach(([key, fData]) => {
     const fg = new THREE.Group();
+    fg.position.y = 2.0;
     fg.rotation.y = -Math.PI / 2;
     fg.visible = false;
 
@@ -1435,7 +1601,7 @@ function buildMainBuilding() {
   });
 
   const mainLbl = createLabelSprite('본관동 (B1~3F)', 'rgba(124,45,18,0.92)', '#fff7ed', 1.05);
-  mainLbl.position.set(2, 14.5, -5);
+  mainLbl.position.set(2, 16.5, -5);
   group.add(mainLbl);
 
   scene.add(group);
@@ -1481,13 +1647,13 @@ function buildITCenter() {
     ext.add(gCol);
   });
 
-  // 5층 상부 짙은 회색 사각 모임지붕 (사진 반영)
-  const audRoof = new THREE.Mesh(new THREE.ConeGeometry(11.4, 3.0, 4), roofDarkMat);
-  audRoof.rotation.y = Math.PI / 4;
-  audRoof.scale.set(1.0, 1, 1.24);
-  audRoof.position.set(-6.5, 17.1, -1.5);
+  // 5층 상부 짙은 회색 직사각 모임지붕 (비균등 스케일 왜곡 없는 정밀 BufferGeometry)
+  const audRoofOverhang = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.35, 18.0), roofDarkMat);
+  audRoofOverhang.position.set(-6.5, 15.65, -1.5);
+  const audRoof = new THREE.Mesh(createHippedRoofGeo(14.6, 18.0, 2.3, 4.4), roofDarkMat);
+  audRoof.position.set(-6.5, 15.8, -1.5);
   audRoof.castShadow = true;
-  ext.add(blockWLower, blockWUpper, upperFrontStone, upperSilverBand, eavesWin, audRoof);
+  ext.add(blockWLower, blockWUpper, upperFrontStone, upperSilverBand, eavesWin, audRoofOverhang, audRoof);
 
   // 2. 남동측 3층 벽돌 날개 (1층 필로티 기둥 + 2~3층 수평 유리띠 + 흰색 평지붕)
   const blockS = new THREE.Mesh(new THREE.BoxGeometry(15.2, 10.8, 9.5), brickItMat);
@@ -1516,10 +1682,11 @@ function buildITCenter() {
   stairTower.castShadow = true;
   const stairGlass = new THREE.Mesh(new THREE.BoxGeometry(1.4, 10.8, 10.0), makeWindowMat(0x1f6f78));
   stairGlass.position.set(8.2, 6.0, 7.5);
-  const stairCap = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.4, 4), roofDarkMat);
-  stairCap.rotation.y = Math.PI / 4;
-  stairCap.scale.set(0.95, 1, 2.2);
-  stairCap.position.set(8.2, 13.1, 7.5);
+  // 우측 계단탑 상단 평범한 삼각 박공 지붕 (남북 방향 용마루, 정면에 삼각형 박공 노출)
+  const stairCapMat = new THREE.MeshStandardMaterial({ color: 0x5c3a2e, roughness: 0.75 });
+  const stairCap = new THREE.Mesh(createGableRoofGeo(3.1, 0.95, 10.2, 'z'), stairCapMat);
+  stairCap.position.set(8.2, 12.4, 7.5);
+  stairCap.castShadow = true;
   ext.add(stairTower, stairGlass, stairCap);
 
   // 4. 좌측 전면 2층 반원형 애프스 (세미나실 + 3층 야외 테라스)
