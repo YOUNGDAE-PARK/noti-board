@@ -10,15 +10,99 @@ const DEFAULT_DATA = {
   ddays: [
     { id: 'd1', title: '2027 디미고 입학일 (예정)', date: '2027-03-02' },
     { id: 'd2', title: '중3 겨울방학 자기주도 학습 시작', date: '2026-12-26' },
+    { id: 'd_diag1', title: '디미고 1차 진단고사 · 1차 방학과제 마감', date: '2027-01-20' },
+    { id: 'd_diag2', title: '디미고 2차 진단고사 · 2차 방학과제 마감', date: '2027-02-23' },
   ],
   docs: [
     {
       id: 'doc1',
       title: '디미고 e-비즈니스과 2027 신입생 종합가이드',
       category: '디미고/입시',
-      desc: '학교생활 · 교육과정 · 내신 5등급제 · 대입 전략 총정리',
+      sourcePages: '웹 조사 + OT 23·35쪽 반영',
+      desc: '학교생활 · 교육과정 · 내신 5등급제 · 대입 전략 총정리 (공식 OT 수치 반영)',
       localPath: 'docs/dimigo_ebiz_2027_guide.md',
-      url: 'https://docs.google.com/document/d/1H1ozpC1TDbAqkunlEehr9KXjnsGo9i03/edit?usp=drivesdk',
+      url: 'https://drive.google.com/file/d/1H1ozpC1TDbAqkunlEehr9KXjnsGo9i03/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_01',
+      title: '01. 학교법인 이산학원 & 02. 학교 현황',
+      category: '디미고/학교생활',
+      sourcePages: 'OT 자료집 7쪽 및 7쪽 직전',
+      desc: '설립 이념·비전·학교 연혁(2001~2027), 교직원(62명)·교원(39명)·신입생(183명)·시설 현황',
+      localPath: 'doc/01-school-overview.md',
+      url: 'https://drive.google.com/file/d/1ggfUZwqcA80smqeCSe7UcoljP_mCu2oT/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_02',
+      title: '03. 일과시간 운영 (평일·토요일·일요일/휴무일)',
+      category: '디미고/학교생활',
+      sourcePages: 'OT 자료집 7쪽 이후 ~ 11쪽 이전',
+      desc: '평일·토요일·일요일 포함 휴무일 잔류 시간표, 야간·심야자습, 일요일 외출·귀교 안내',
+      localPath: 'doc/02-daily-schedule.md',
+      url: 'https://drive.google.com/file/d/1qLL4CS_FY8fa4z8Zp2f77Lfb6iE9gBFm/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_03',
+      title: '04. 출결처리 안내 및 교외체험학습 안내',
+      category: '디미고/학교생활',
+      sourcePages: 'OT 자료집 11쪽 이전 ~ 13쪽',
+      desc: '결석·지각·조퇴·결과 기준, 증빙서류, H-class 신고서 작성법, 학교장 출석 인정 체험학습(연 10일)',
+      localPath: 'doc/03-attendance-and-field-trip.md',
+      url: 'https://drive.google.com/file/d/1AgYXqvz0ybgVFqIfkZVKu-sCpEJ095LM/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_04',
+      title: '05. 교육과정 편성 · 06. 방과후학교 · 07. 베네듀(BENEDU)',
+      category: '디미고/학사·진학',
+      sourcePages: 'OT 자료집 15쪽 ~ 17쪽',
+      desc: '비즈니스·소프트웨어 계열 교육과정 단위표, 방과후학교 개설과목, 베네듀 메뉴·로그인 방법',
+      localPath: 'doc/04-curriculum-and-programs.md',
+      url: 'https://drive.google.com/file/d/15qpt7qcWnQoORc3HEKiOSlV3tMYQG0Fo/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_05',
+      title: '08. IT 교육 프로그램 & 09. 취창업 프로그램',
+      category: '디미고/학사·진학',
+      sourcePages: 'OT 자료집 17쪽 이후 ~ 21쪽',
+      desc: 'IT 역량UP·전공UP·연구동아리·자격증 계획, 창업동아리 14개·연간계획, 학습중심 현장실습',
+      localPath: 'doc/05-it-and-career-programs.md',
+      url: 'https://drive.google.com/file/d/1IJmBxpLD9jBJIB2S9KY0WpvaJa_WN6yH/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_06',
+      title: '10. 대입 전형 및 수능 안내',
+      category: '디미고/학사·진학',
+      sourcePages: 'OT 자료집 23쪽 직전 ~ 23쪽',
+      desc: '특성화고 특별전형, 2028 수능·학생부 대입 반영 항목, 대입전형자료 변경사항, 주요 대학 진학 현황',
+      localPath: 'doc/06-college-admission.md',
+      url: 'https://drive.google.com/file/d/1ZiE4xdo4KlJwfy1pHM5Rj8Bz7jSY45pN/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_07',
+      title: '14. 장학 규정 안내 & 15. 방학 과제·진단고사 일정',
+      category: '디미고/입시',
+      sourcePages: 'OT 자료집 33쪽 및 33쪽 다음',
+      desc: 'IT·성적 우수 장학금 기준, 국·수·영·IT 방학 과제, 1·2차 진단고사 일정 및 출제 범위',
+      localPath: 'doc/07-scholarship-and-vacation-tasks.md',
+      url: 'https://drive.google.com/file/d/1vShQlotnnNA0qYCpeERbMHDqoddqMn-r/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_08',
+      title: '16. 학교 납부금·등록금 납부 및 신입생 교과서 안내',
+      category: '디미고/입시',
+      sourcePages: 'OT 자료집 35쪽 및 35쪽 다음',
+      desc: '분기별 학비·기숙사비·급식비, 신입생 등록금(2,663,230원), 수익자부담경비·보류 신청, 교과서 목록',
+      localPath: 'doc/08-tuition-and-textbooks.md',
+      url: 'https://drive.google.com/file/d/1wb9O4epCdB-r4RTwZz0a54kwOO4OprqN/view?usp=drivesdk',
+    },
+    {
+      id: 'ot_09',
+      title: '건물 배치 안내 및 본관·정보기술문화센터 평면도',
+      category: '디미고/학교생활',
+      sourcePages: 'OT 자료집 부록 (35쪽 이후)',
+      desc: '학교 전경 드론 배치, 본관동(지하1층~3층)·정보기술문화센터(1층~5층) 실별 평면도',
+      localPath: 'doc/09-campus-facilities-and-floorplans.md',
+      url: 'https://drive.google.com/file/d/1_6PHBBr1DTjcfrDe1YXYGUevkXRl_LAu/view?usp=drivesdk',
     },
   ],
   bookmarks: [
@@ -27,7 +111,16 @@ const DEFAULT_DATA = {
     { id: 'b4', title: '대입정보포털 어디가', desc: '특성화고 특별전형·학종 대학별 입시요강', url: 'https://www.adiga.kr' },
   ],
   events: [
-    { id: 'e1', date: '2027-03-02', title: '2027학년도 고등학교 입학식 (예정)' },
+    { id: 'e_pay_method_start', date: '2026-12-04', title: '[디미고] 수익자부담경비 납부방법 신청 시작 (~12/18, 자료집 35쪽)' },
+    { id: 'e_fee_defer_start', date: '2026-12-07', title: '[디미고] 법정자격 대상자 교육비 납입 보류 신청 시작 (~12/31, 자료집 35쪽)' },
+    { id: 'e_pay_method_end', date: '2026-12-18', title: '[디미고] 수익자부담경비 납부방법 신청 마감 (자료집 35쪽)' },
+    { id: 'e_fee_defer_end', date: '2026-12-31', title: '[디미고] 법정자격 대상자 교육비 납입 보류 신청 마감 (자료집 35쪽)' },
+    { id: 'e_grad_23', date: '2027-01-15', title: '[디미고] 제23회 졸업식 예정 (OT 01. 학교 연혁)' },
+    { id: 'e_tuition_start', date: '2027-01-18', title: '[디미고] 신입생 등록금 납부 기간 시작 (~1/22 예정, 자료집 35쪽)' },
+    { id: 'e_diag_1', date: '2027-01-20', title: '[디미고] 신입생 1차 진단고사 및 1차 방학 과제 마감 (OT 15단원)' },
+    { id: 'e_tuition_end', date: '2027-01-22', title: '[디미고] 신입생 등록금 납부 기간 마감 예정 (자료집 35쪽)' },
+    { id: 'e_diag_2', date: '2027-02-23', title: '[디미고] 신입생 2차 진단고사 및 2차 방학 과제 마감 (OT 15단원)' },
+    { id: 'e1', date: '2027-03-02', title: '2027학년도 제26회 신입생 입학식 (예정, OT 01. 학교 연혁)' },
   ],
   memos: [
     {
@@ -46,20 +139,76 @@ const DEFAULT_DATA = {
 let state = loadState();
 let currentCategory = 'all';
 let searchQuery = '';
+let docSearchQuery = '';
+let ddayExpanded = false;
+let docsExpanded = false;
 let calDate = new Date();
 let selectedDateStr = formatDate(new Date());
 let routineDateStr = formatDate(new Date());
+const docContentCache = {};
+
+const SEED_DOC_IDS = new Set(DEFAULT_DATA.docs.map((d) => d.id));
+const REMOVED_SEED_DOC_IDS = new Set(['ot_readme']);
+
+function mergeDefaultSeedItems(targetState) {
+  let changed = false;
+
+  // 기본 문서: 신규 추가 + 시드 문서 메타데이터(Drive URL, 근거 페이지, 로컬 경로) 최신화
+  const existingDocMap = new Map((targetState.docs || []).map((d) => [d.id, d]));
+  for (const removedId of REMOVED_SEED_DOC_IDS) {
+    if (existingDocMap.delete(removedId)) changed = true;
+  }
+  const mergedDocs = [];
+  for (const seedDoc of DEFAULT_DATA.docs) {
+    const existing = existingDocMap.get(seedDoc.id);
+    if (existing) {
+      mergedDocs.push({ ...existing, ...seedDoc });
+      existingDocMap.delete(seedDoc.id);
+    } else {
+      mergedDocs.push(structuredClone(seedDoc));
+      changed = true;
+    }
+  }
+  for (const [id, userDoc] of existingDocMap.entries()) {
+    if (!SEED_DOC_IDS.has(id)) mergedDocs.push(userDoc);
+  }
+  targetState.docs = mergedDocs;
+
+  // 기본 D-Day 병합
+  const existingDdayIds = new Set((targetState.ddays || []).map((d) => d.id));
+  for (const seedDday of DEFAULT_DATA.ddays) {
+    if (!existingDdayIds.has(seedDday.id)) {
+      targetState.ddays.push(structuredClone(seedDday));
+      changed = true;
+    }
+  }
+
+  // 기본 학사일정 병합 (중복 방지)
+  const existingEventIds = new Set((targetState.events || []).map((e) => e.id));
+  const existingEventKeys = new Set((targetState.events || []).map((e) => `${e.date}::${e.title}`));
+  for (const seedEvent of DEFAULT_DATA.events) {
+    const key = `${seedEvent.date}::${seedEvent.title}`;
+    if (!existingEventIds.has(seedEvent.id) && !existingEventKeys.has(key)) {
+      targetState.events.push(structuredClone(seedEvent));
+      changed = true;
+    }
+  }
+
+  return changed;
+}
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_DATA);
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...structuredClone(DEFAULT_DATA),
       ...parsed,
       settings: { ...DEFAULT_DATA.settings, ...(parsed.settings || {}) },
     };
+    mergeDefaultSeedItems(merged);
+    return merged;
   } catch {
     return structuredClone(DEFAULT_DATA);
   }
@@ -126,9 +275,11 @@ async function pullFromRemote(silent = false) {
         state.settings.lockEnabled = Boolean(json.data.lockSettings.lockEnabled);
         if (json.data.lockSettings.pin) state.settings.pin = json.data.lockSettings.pin;
       }
-      saveState(false);
+      const addedSeeds = mergeDefaultSeedItems(state);
+      saveState(addedSeeds);
       applyLockScreen();
       renderAll();
+      preloadDocContents();
     } else {
       await pushToRemote();
     }
@@ -178,7 +329,7 @@ function escapeHtml(str = '') {
 function toGooglePreviewUrl(url) {
   try {
     const u = new URL(url);
-    if (u.hostname.includes('docs.google.com')) {
+    if (u.hostname.includes('docs.google.com') || u.hostname.includes('drive.google.com')) {
       return url.replace(/\/(edit|view).*$/, '/preview');
     }
     return url;
@@ -187,12 +338,30 @@ function toGooglePreviewUrl(url) {
   }
 }
 
+async function preloadDocContents() {
+  const targets = (state.docs || []).filter((doc) => doc.localPath && !(doc.id in docContentCache));
+  if (targets.length === 0) return;
+
+  await Promise.all(targets.map(async (doc) => {
+    try {
+      const res = await fetch(doc.localPath);
+      if (!res.ok) return;
+      docContentCache[doc.id] = await res.text();
+    } catch {
+      // Ignore fetch errors in offline/file:// environments
+    }
+  }));
+
+  if (searchQuery || docSearchQuery) renderDocs();
+}
+
 // 초기화
 document.addEventListener('DOMContentLoaded', () => {
   initTodayText();
   initLockScreen();
   bindEvents();
   renderAll();
+  preloadDocContents();
   if (state.settings.syncUrl) {
     pullFromRemote(true);
   } else {
@@ -234,12 +403,35 @@ function bindEvents() {
     renderAll();
   });
 
+  // 공유 문서 허브 전용 검색
+  const docSearchInput = document.getElementById('docSearch');
+  const docSearchClearBtn = document.getElementById('docSearchClear');
+  if (docSearchInput) {
+    docSearchInput.addEventListener('input', (e) => {
+      docSearchQuery = e.target.value.trim().toLowerCase();
+      if (docSearchClearBtn) {
+        docSearchClearBtn.classList.toggle('hidden', !docSearchQuery);
+      }
+      renderDocs();
+    });
+  }
+  if (docSearchClearBtn && docSearchInput) {
+    docSearchClearBtn.addEventListener('click', () => {
+      docSearchInput.value = '';
+      docSearchQuery = '';
+      docSearchClearBtn.classList.add('hidden');
+      renderDocs();
+      docSearchInput.focus();
+    });
+  }
+
   // 문서 카테고리 탭
   document.getElementById('docCategoryTabs').addEventListener('click', (e) => {
     if (!e.target.classList.contains('tab')) return;
     document.querySelectorAll('#docCategoryTabs .tab').forEach((t) => t.classList.remove('active'));
     e.target.classList.add('active');
     currentCategory = e.target.dataset.cat;
+    docsExpanded = false;
     renderDocs();
   });
 
@@ -408,7 +600,42 @@ const ICON_LINK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 const ICON_EXTERNAL = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
 const ICON_DOT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="inline-icon" aria-hidden="true"><circle cx="12" cy="12" r="3"/></svg>';
 
-// 1. D-Day 렌더링 (수동 D-Day + 90일 이내 달력 일정 자동 표시)
+function renderDdayCard(item) {
+  const diff = item.diff;
+  let badgeText = `D-${diff}`;
+  let badgeClass = '';
+  if (diff === 0) {
+    badgeText = 'D-Day';
+    badgeClass = 'today';
+  } else if (diff < 0) {
+    badgeText = `D+${Math.abs(diff)}`;
+    badgeClass = 'past';
+  }
+
+  const deleteBtn = item.source === 'ddays'
+    ? `<button class="card-delete-btn" onclick="deleteItem('ddays', '${item.id}')" title="삭제">${ICON_CLOSE}</button>`
+    : '';
+  const sourceTag = item.source === 'events'
+    ? `<span class="dday-source-tag">달력</span>`
+    : '';
+
+  return `
+    <div class="dday-card">
+      ${deleteBtn}
+      <div class="dday-badge ${badgeClass}">${badgeText}</div>
+      <div class="dday-title">${escapeHtml(item.title)}</div>
+      ${sourceTag}
+      <div class="dday-date">${escapeHtml(item.date)}</div>
+    </div>
+  `;
+}
+
+window.toggleDdayAccordion = function () {
+  ddayExpanded = !ddayExpanded;
+  renderDdays();
+};
+
+// 1. D-Day 렌더링 (수동 D-Day + 90일 이내 달력 일정 자동 표시, 기본 최대 3개 + 아코디언)
 function renderDdays() {
   const container = document.getElementById('ddayList');
   const today = new Date();
@@ -443,62 +670,73 @@ function renderDdays() {
     return;
   }
 
-  container.innerHTML = items.map((item) => {
-    const diff = item.diff;
-    let badgeText = `D-${diff}`;
-    let badgeClass = '';
-    if (diff === 0) {
-      badgeText = 'D-Day';
-      badgeClass = 'today';
-    } else if (diff < 0) {
-      badgeText = `D+${Math.abs(diff)}`;
-      badgeClass = 'past';
-    }
+  const visibleItems = items.slice(0, 3);
+  const hiddenItems = items.slice(3);
 
-    const deleteBtn = item.source === 'ddays'
-      ? `<button class="card-delete-btn" onclick="deleteItem('ddays', '${item.id}')" title="삭제">${ICON_CLOSE}</button>`
-      : '';
-    const sourceTag = item.source === 'events'
-      ? `<span class="dday-source-tag">달력</span>`
-      : '';
+  let html = visibleItems.map(renderDdayCard).join('');
 
-    return `
-      <div class="dday-card">
-        ${deleteBtn}
-        <div class="dday-badge ${badgeClass}">${badgeText}</div>
-        <div class="dday-title">${escapeHtml(item.title)}</div>
-        ${sourceTag}
-        <div class="dday-date">${escapeHtml(item.date)}</div>
+  if (hiddenItems.length > 0) {
+    const toggleLabel = ddayExpanded
+      ? `접기 (${hiddenItems.length}개)`
+      : `나머지 ${hiddenItems.length}개 더보기`;
+    html += `
+      <div class="dday-accordion">
+        <div class="dday-accordion-panel ${ddayExpanded ? 'open' : ''}" id="ddayAccordionPanel">
+          <div class="dday-accordion-inner">
+            ${hiddenItems.map(renderDdayCard).join('')}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="dday-accordion-toggle"
+          aria-expanded="${ddayExpanded}"
+          aria-controls="ddayAccordionPanel"
+          onclick="toggleDdayAccordion()"
+        >
+          <span>${toggleLabel}</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
       </div>
     `;
-  }).join('');
-}
-
-// 2. 문서 허브 렌더링
-function renderDocs() {
-  const container = document.getElementById('docList');
-  const items = state.docs.filter((doc) => {
-    const matchCat = currentCategory === 'all' || doc.category === currentCategory;
-    const matchSearch =
-      !searchQuery ||
-      doc.title.toLowerCase().includes(searchQuery) ||
-      (doc.desc || '').toLowerCase().includes(searchQuery);
-    return matchCat && matchSearch;
-  });
-
-  if (items.length === 0) {
-    container.innerHTML = '<div class="empty-state">조건에 맞는 문서가 없습니다</div>';
-    return;
   }
 
-  container.innerHTML = items.map((doc) => `
+  container.innerHTML = html;
+}
+
+function extractSearchSnippet(content, query) {
+  if (!content || !query) return '';
+  const plain = content
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*`|_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const idx = plain.toLowerCase().indexOf(query);
+  if (idx === -1) return '';
+
+  const start = Math.max(0, idx - 35);
+  const end = Math.min(plain.length, idx + query.length + 55);
+  const prefix = start > 0 ? '...' : '';
+  const suffix = end < plain.length ? '...' : '';
+  const slice = plain.slice(start, end);
+  const matchStart = idx - start;
+  const before = escapeHtml(slice.slice(0, matchStart));
+  const matched = escapeHtml(slice.slice(matchStart, matchStart + query.length));
+  const after = escapeHtml(slice.slice(matchStart + query.length));
+  return `${prefix}${before}<mark>${matched}</mark>${after}${suffix}`;
+}
+
+function renderDocItem(doc, effectiveQuery) {
+  const snippet = effectiveQuery ? extractSearchSnippet(docContentCache[doc.id], effectiveQuery) : '';
+  return `
     <div class="doc-item">
       <div class="doc-info">
         <div class="doc-meta">
           <span class="tag">${escapeHtml(doc.category)}</span>
+          ${doc.sourcePages ? `<span class="doc-source-tag">${escapeHtml(doc.sourcePages)}</span>` : ''}
         </div>
         <div class="doc-title">${escapeHtml(doc.title)}</div>
         ${doc.desc ? `<div class="doc-desc">${escapeHtml(doc.desc)}</div>` : ''}
+        ${snippet ? `<div class="doc-search-snippet">${snippet}</div>` : ''}
       </div>
       <div class="doc-actions">
         ${doc.isBuiltinSummary ? `<button class="btn btn-sm btn-outline" onclick="openBuiltinSummary()">핵심 요약</button>` : ''}
@@ -507,7 +745,67 @@ function renderDocs() {
         <button class="btn btn-icon-sm" onclick="deleteItem('docs', '${doc.id}')" title="삭제" aria-label="삭제">${ICON_CLOSE}</button>
       </div>
     </div>
-  `).join('');
+  `;
+}
+
+window.toggleDocsAccordion = function () {
+  docsExpanded = !docsExpanded;
+  renderDocs();
+};
+
+// 2. 문서 허브 렌더링 (기본 최대 3개 + 아코디언)
+function renderDocs() {
+  const container = document.getElementById('docList');
+  const effectiveQuery = docSearchQuery || searchQuery;
+  const items = state.docs.filter((doc) => {
+    const matchCat = currentCategory === 'all' || doc.category === currentCategory;
+    const bodyText = (docContentCache[doc.id] || '').toLowerCase();
+    const matchSearch =
+      !effectiveQuery ||
+      doc.title.toLowerCase().includes(effectiveQuery) ||
+      (doc.desc || '').toLowerCase().includes(effectiveQuery) ||
+      (doc.sourcePages || '').toLowerCase().includes(effectiveQuery) ||
+      doc.category.toLowerCase().includes(effectiveQuery) ||
+      bodyText.includes(effectiveQuery);
+    return matchCat && matchSearch;
+  });
+
+  if (items.length === 0) {
+    container.innerHTML = '<div class="empty-state">조건에 맞는 문서가 없습니다</div>';
+    return;
+  }
+
+  const visibleItems = items.slice(0, 3);
+  const hiddenItems = items.slice(3);
+
+  let html = visibleItems.map((doc) => renderDocItem(doc, effectiveQuery)).join('');
+
+  if (hiddenItems.length > 0) {
+    const toggleLabel = docsExpanded
+      ? `접기 (${hiddenItems.length}개)`
+      : `나머지 ${hiddenItems.length}개 문서 더보기`;
+    html += `
+      <div class="doc-accordion">
+        <div class="dday-accordion-panel ${docsExpanded ? 'open' : ''}" id="docAccordionPanel">
+          <div class="dday-accordion-inner">
+            ${hiddenItems.map((doc) => renderDocItem(doc, effectiveQuery)).join('')}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="dday-accordion-toggle"
+          aria-expanded="${docsExpanded}"
+          aria-controls="docAccordionPanel"
+          onclick="toggleDocsAccordion()"
+        >
+          <span>${toggleLabel}</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </div>
+    `;
+  }
+
+  container.innerHTML = html;
 }
 
 window.openDocPreview = async function (id) {
@@ -524,7 +822,9 @@ window.openDocPreview = async function (id) {
       const res = await fetch(doc.localPath);
       if (!res.ok) throw new Error('Fetch failed');
       const md = await res.text();
-      const html = window.marked ? window.marked.parse(md) : `<pre>${escapeHtml(md)}</pre>`;
+      // 한국어 범위 표기('2021~2023', '08:00~08:40')의 단일 물결표(~)가 GFM 취소선(<del>)으로 파싱되지 않도록 이스케이프
+      const safeMd = md.replace(/(?<!~)~(?!~)/g, '&#126;');
+      const html = window.marked ? window.marked.parse(safeMd) : `<pre>${escapeHtml(md)}</pre>`;
       previewBody.innerHTML = `<div class="markdown-body">${html}</div>`;
       return;
     } catch {
@@ -738,6 +1038,8 @@ function openAddDocModal() {
       <label>카테고리</label>
       <select name="category">
         <option value="디미고/입시">디미고/입시</option>
+        <option value="디미고/학교생활">디미고/학교생활</option>
+        <option value="디미고/학사·진학">디미고/학사·진학</option>
         <option value="가족/생활">가족/생활</option>
         <option value="기타">기타</option>
       </select>
