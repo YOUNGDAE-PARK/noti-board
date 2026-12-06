@@ -2,6 +2,12 @@ import { WM_D01_WORDS } from './wm/WM-D01.js';
 import { WM_D02_WORDS } from './wm/WM-D02.js';
 import { WM_D03_WORDS } from './wm/WM-D03.js';
 import { WM_D04_WORDS } from './wm/WM-D04.js';
+import { WM_D05_WORDS } from './wm/WM-D05.js';
+import { WM_D06_WORDS } from './wm/WM-D06.js';
+import { WM_D07_WORDS } from './wm/WM-D07.js';
+import { WM_D08_WORDS } from './wm/WM-D08.js';
+import { WM_D09_WORDS } from './wm/WM-D09.js';
+import { WM_D10_WORDS } from './wm/WM-D10.js';
 
 export const QUIZ_BOOKS = [
   {
@@ -55,6 +61,65 @@ export const QUIZ_SETS = [
     order: 4,
     wordCount: WM_D04_WORDS.length,
   },
+  {
+    id: 'WM-D05',
+    bookId: 'wm',
+    day: 'Day 05',
+    label: 'Day 05',
+    order: 5,
+    wordCount: WM_D05_WORDS.length,
+  },
+  {
+    id: 'WM-D06',
+    bookId: 'wm',
+    day: 'Day 06',
+    label: 'Day 06',
+    order: 6,
+    wordCount: WM_D06_WORDS.length,
+  },
+  {
+    id: 'WM-D07',
+    bookId: 'wm',
+    day: 'Day 07',
+    label: 'Day 07',
+    order: 7,
+    wordCount: WM_D07_WORDS.length,
+  },
+  {
+    id: 'WM-D08',
+    bookId: 'wm',
+    day: 'Day 08',
+    label: 'Day 08',
+    order: 8,
+    wordCount: WM_D08_WORDS.length,
+  },
+  {
+    id: 'WM-D09',
+    bookId: 'wm',
+    day: 'Day 09',
+    label: 'Day 09',
+    order: 9,
+    wordCount: WM_D09_WORDS.length,
+  },
+  {
+    id: 'WM-D10',
+    bookId: 'wm',
+    day: 'Day 10',
+    label: 'Day 10',
+    order: 10,
+    wordCount: WM_D10_WORDS.length,
+  },
 ];
 
-export const QUIZ_WORDS = [...WM_D01_WORDS, ...WM_D02_WORDS, ...WM_D03_WORDS, ...WM_D04_WORDS];
+export const QUIZ_WORDS = [
+  ...WM_D01_WORDS,
+  ...WM_D02_WORDS,
+  ...WM_D03_WORDS,
+  ...WM_D04_WORDS,
+  ...WM_D05_WORDS,
+  ...WM_D06_WORDS,
+  ...WM_D07_WORDS,
+  ...WM_D08_WORDS,
+  ...WM_D09_WORDS,
+  ...WM_D10_WORDS,
+];
