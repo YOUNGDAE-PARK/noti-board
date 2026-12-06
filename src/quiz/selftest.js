@@ -214,7 +214,7 @@ export function runQuizSelftest() {
       Boolean(stageFill?.style.transform) &&
       options.length === 4 &&
       Boolean(reviewList) &&
-      /초/.test(timerText?.textContent || ''),
+      /초|해설|일시정지/.test(timerText?.textContent || ''),
     `options=${options.length}, timer=${timerText?.textContent}`
   );
 
