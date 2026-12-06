@@ -1,0 +1,660 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Ink (page tokens from tokens.css)
+ * 영어 단어 퀴즈 전용 화면 스타일 · 공유 보드(styles.css)의 버튼·카드·탭 규칙을 그대로 쓰고
+ * 퀴즈에만 필요한 부분(빈칸·유형 태그·채점 해설·복습 목록)을 더합니다. */
+
+.quiz-page {
+  max-width: 1120px;
+}
+
+/* 상단 뒤로가기 링크 */
+.quiz-back {
+  margin-right: var(--space-2xs);
+}
+
+.quiz-back svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 유형 선택 도구 */
+.quiz-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.quiz-toolbar .filter-tabs {
+  margin-bottom: 0;
+}
+
+.quiz-toolbar-hint {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.tab-count {
+  margin-left: var(--space-2xs);
+  font-family: var(--font-outlier);
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 요약 배지 */
+.quiz-summary {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quiz-summary.all-done {
+  background: var(--color-success-soft);
+  color: var(--color-success-ink);
+}
+
+/* 본문 2단 */
+.quiz-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.85fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.quiz-panel {
+  padding: var(--space-lg);
+  min-width: 0;
+}
+
+#quizMain {
+  min-width: 0;
+}
+
+/* 진행률 */
+.quiz-progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--color-paper-3);
+  border-radius: var(--space-2xs);
+  overflow: hidden;
+  margin-bottom: var(--space-md);
+}
+
+.quiz-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: var(--space-2xs);
+  transform-origin: left center;
+  transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+
+.quiz-progress-fill.all-done {
+  background: var(--color-success);
+}
+
+/* 유형·Day·진행 표시 */
+.quiz-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.quiz-type-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-xs);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.quiz-type-tag.type-blank {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-ink);
+}
+
+.quiz-type-tag.type-synonym {
+  background: var(--color-paper-3);
+  color: var(--color-ink-2);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+}
+
+.quiz-type-tag.type-antonym {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.quiz-day-tag {
+  display: inline-flex;
+  padding: 2px var(--space-xs);
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid var(--color-rule);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+  font-family: var(--font-outlier);
+  white-space: nowrap;
+}
+
+.quiz-count {
+  margin-left: auto;
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-prompt {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  margin-bottom: var(--space-sm);
+}
+
+/* 문제 본문 */
+.quiz-word {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.1;
+  color: var(--color-ink);
+  padding-bottom: var(--space-sm);
+  border-bottom: var(--rule-hair) solid var(--color-ink);
+  margin-bottom: var(--space-sm);
+  overflow-wrap: anywhere;
+}
+
+.quiz-sentence {
+  font-size: var(--text-lg);
+  line-height: 1.75;
+  max-width: 62ch;
+  color: var(--color-ink);
+  padding-bottom: var(--space-sm);
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.quiz-blank {
+  display: inline-block;
+  min-width: 108px;
+  margin: 0 var(--space-3xs);
+  border-bottom: 2px solid var(--color-ink);
+  translate: 0 2px;
+}
+
+.quiz-blank.filled {
+  min-width: 0;
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.quiz-target {
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+  font-weight: 700;
+}
+
+/* 해석 토글 */
+.quiz-translation-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-top: var(--space-sm);
+}
+
+.quiz-translation-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-muted);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+
+.quiz-translation-toggle:hover {
+  color: var(--color-ink);
+}
+
+.quiz-translation {
+  flex: 1 1 100%;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  border-left: 2px solid var(--color-accent-soft);
+  padding-left: var(--space-sm);
+}
+
+/* 보기 */
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+
+.quiz-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 52px;
+  padding: var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.quiz-option:hover:not(:disabled) {
+  background: var(--color-paper-3);
+  border-color: var(--color-muted);
+}
+
+.quiz-option:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.quiz-option:disabled {
+  cursor: default;
+}
+
+.quiz-option-index {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--space-2xs);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.quiz-option-text {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.quiz-option.correct {
+  background: var(--color-success-soft);
+  border-color: var(--color-success);
+  color: var(--color-success-ink);
+}
+
+.quiz-option.correct .quiz-option-index {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-paper);
+}
+
+.quiz-option.wrong {
+  background: var(--color-error-soft);
+  border-color: var(--color-error);
+  color: var(--color-error-ink);
+}
+
+.quiz-option.wrong .quiz-option-index {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: var(--color-paper);
+}
+
+.quiz-option.dimmed {
+  opacity: 0.5;
+}
+
+/* 채점 해설 */
+.quiz-feedback-panel {
+  margin-top: var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-ink);
+  animation: quiz-feedback-in var(--dur-short) var(--ease-out) both;
+}
+
+@keyframes quiz-feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.quiz-feedback-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-xs);
+}
+
+.quiz-feedback-mark {
+  font-weight: 700;
+}
+
+.quiz-feedback-mark.correct {
+  color: var(--color-success-ink);
+}
+
+.quiz-feedback-mark.wrong {
+  color: var(--color-error-ink);
+}
+
+.quiz-feedback-note {
+  color: var(--color-ink-2);
+  font-weight: 600;
+}
+
+.quiz-feedback-meta {
+  list-style: none;
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quiz-feedback-meta li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.quiz-meta-label {
+  font-family: var(--font-outlier);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--color-muted);
+  letter-spacing: 0.02em;
+  padding-top: 3px;
+}
+
+.quiz-tip {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--color-accent-soft-ink);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-control);
+  padding: var(--space-xs) var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.quiz-tip .quiz-meta-label {
+  color: var(--color-accent-soft-ink);
+  opacity: 0.75;
+}
+
+.quiz-gloss-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.quiz-gloss-list li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: 5px 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+  font-size: var(--text-xs);
+}
+
+.quiz-gloss-letter {
+  font-family: var(--font-outlier);
+  color: var(--color-muted);
+}
+
+.quiz-gloss-text {
+  font-weight: 700;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.quiz-gloss-meaning {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.quiz-gloss-correct .quiz-gloss-letter,
+.quiz-gloss-correct .quiz-gloss-text {
+  color: var(--color-success-ink);
+}
+
+/* 다음 문제 버튼 */
+.quiz-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+  flex-wrap: wrap;
+}
+
+/* 결과 */
+.quiz-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.quiz-result-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  border-top: var(--rule-hair) solid var(--color-ink);
+  padding-top: var(--space-md);
+}
+
+.quiz-result-score {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-result-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.quiz-result-desc {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  margin-top: var(--space-2xs);
+}
+
+/* 복습 목록 */
+.quiz-side {
+  min-width: 0;
+  padding: var(--space-lg);
+}
+
+.quiz-side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-xs);
+  border-bottom: var(--rule-hair) solid var(--color-ink);
+}
+
+.quiz-side-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.quiz-side-hint {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.quiz-stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 var(--space-md);
+}
+
+.quiz-stat-row dt {
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.quiz-stat-row dd {
+  margin: 2px 0 0;
+  font-family: var(--font-outlier);
+  font-size: var(--text-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.quiz-review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.quiz-review-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.quiz-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quiz-review-word {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.quiz-review-line {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.quiz-review-line s {
+  text-decoration-color: var(--color-error);
+}
+
+.quiz-review-answer {
+  color: var(--color-success-ink);
+  font-weight: 600;
+}
+
+.quiz-review-empty {
+  padding: var(--space-md) 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
+.quiz-side-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+
+.quiz-side-actions .btn {
+  width: 100%;
+}
+
+/* 반응형 */
+@media (max-width: 960px) {
+  .quiz-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .quiz-page {
+    padding-top: var(--space-sm);
+  }
+  .quiz-panel,
+  .quiz-side {
+    padding: var(--space-md);
+  }
+  .quiz-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quiz-sentence {
+    font-size: var(--text-md);
+  }
+  .quiz-word {
+    font-size: var(--text-xl);
+  }
+  .quiz-result-score {
+    font-size: var(--text-2xl);
+  }
+  .quiz-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .quiz-count {
+    margin-left: 0;
+  }
+}
