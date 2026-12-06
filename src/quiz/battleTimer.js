@@ -1,14 +1,15 @@
-// 문제당 카운트다운. 화면 갱신은 콜백으로 넘기고, 여기서는 시간만 셉니다.
+// 문제당 카운트다운 v2. 화면 갱신은 콜백으로 넘기고, 여기서는 시간과 +10초 연장을 셉니다.
 //
 // - start(seconds): 새 문제의 제한 시간으로 처음부터 시작
-// - pause()/resume(): 해설을 읽는 동안·탭이 가려졌을 때 멈춤
-// - stop(): 다음 문제로 넘어갈 때 정지
-// - onTick(ratio, secondsLeft): 매 프레임 남은 비율(0~1)과 올림한 초
-// - onExpire(): 0초가 되는 순간 한 번만 호출
+// - extend(extraSeconds = 10): 진행 중 남은 시간과 기준 시간에 연장 시간 가산
+// - pause()/resume(): 탭이 가려졌을 때 멈춤·재개
+// - stop(): 다음 문제·채점 시 정지
+// - elapsedMs(): 일시정지 시간을 제외한 실제 문제 풀이 경과 시간(ms)
 
-export function createCountdown({ onTick, onExpire, now = () => performance.now() } = {}) {
+export function createCountdown({ onTick, onExpire } = {}) {
   let durationMs = 0;
   let remainingMs = 0;
+  let activeElapsedMs = 0;
   let running = false;
   let rafId = null;
   let previous = 0;
@@ -20,8 +21,9 @@ export function createCountdown({ onTick, onExpire, now = () => performance.now(
 
   const frame = (timestamp) => {
     if (!running) return;
-    const delta = previous ? timestamp - previous : 0;
+    const delta = previous ? Math.max(0, timestamp - previous) : 0;
     previous = timestamp;
+    activeElapsedMs += delta;
     remainingMs = Math.max(0, remainingMs - delta);
 
     const ratio = durationMs > 0 ? remainingMs / durationMs : 0;
@@ -48,11 +50,28 @@ export function createCountdown({ onTick, onExpire, now = () => performance.now(
       this.stop();
       durationMs = Math.max(1, Number(seconds) || 1) * 1000;
       remainingMs = durationMs;
+      activeElapsedMs = 0;
       expired = false;
       running = true;
       previous = 0;
       tick(1, Math.ceil(durationMs / 1000));
       loop();
+    },
+
+    extend(extraSeconds = 10) {
+      if (!running || expired || remainingMs <= 0) return { ok: false };
+      const extraMs = Math.max(1, Number(extraSeconds) || 10) * 1000;
+      durationMs += extraMs;
+      remainingMs += extraMs;
+      const ratio = this.ratio();
+      const secondsLeft = this.secondsLeft();
+      tick(ratio, secondsLeft);
+      return {
+        ok: true,
+        duration: Math.round(durationMs / 1000),
+        secondsLeft,
+        ratio,
+      };
     },
 
     pause() {
@@ -84,6 +103,10 @@ export function createCountdown({ onTick, onExpire, now = () => performance.now(
       return running;
     },
 
+    elapsedMs() {
+      return Math.round(activeElapsedMs);
+    },
+
     ratio() {
       return durationMs > 0 ? Math.min(Math.max(remainingMs / durationMs, 0), 1) : 0;
     },
@@ -98,6 +121,7 @@ export function createCountdown({ onTick, onExpire, now = () => performance.now(
         ratio: this.ratio(),
         secondsLeft: Math.ceil(remainingMs / 1000),
         duration: Math.round(durationMs / 1000),
+        elapsedMs: this.elapsedMs(),
         running,
         expired,
       };

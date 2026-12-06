@@ -1,24 +1,43 @@
 import { createQuizController } from './quizStore.js';
 import { renderQuiz, resetTranslations, toggleTranslation } from './quizView.js';
-import { createBattleSession, createRecordStore, comboLabel, loadBattleRun, saveBattleRun, timeLimitFor } from './battle.js';
+import {
+  BATTLE_RULES,
+  comboLabel,
+  createBattleSession,
+  createRecordStore,
+  loadBattleRun,
+  saveBattleRun,
+  timeLimitFor,
+} from './battle.js';
 import { createCountdown } from './battleTimer.js';
+import { lookupWord } from './glossary.js';
+import { createSpeechController, speechTextForQuestion } from './speech.js';
 import { runQuizSelftest } from './selftest.js';
+import { escapeHtml } from '../board/utils.js';
+
+const speech = createSpeechController({ storage: typeof localStorage === 'undefined' ? null : localStorage });
+let speaking = false;
 
 const recordStore = createRecordStore(typeof localStorage === 'undefined' ? null : localStorage);
 const controller = createQuizController();
 
 const savedRun = loadBattleRun(typeof localStorage === 'undefined' ? null : localStorage);
+const sameRunScope =
+  savedRun &&
+  savedRun.mode === controller.mode() &&
+  savedRun.setId === controller.activeSetId();
 
 const battle = createBattleSession({
   total: controller.deck().length,
   records: recordStore.read(),
-  run: savedRun && savedRun.mode === controller.mode() ? savedRun : null,
+  run: sameRunScope ? savedRun : null,
 });
 
-/** 진행 중인 판을 저장해 새로고침·다시 방문에도 HP와 점수가 이어지게 합니다. */
 function persistRun() {
   const snapshot = battle.snapshot();
   saveBattleRun(typeof localStorage === 'undefined' ? null : localStorage, {
+    bookId: controller.bookId(),
+    setId: controller.activeSetId(),
     mode: controller.mode(),
     total: controller.deck().length,
     hp: snapshot.hp,
@@ -27,10 +46,11 @@ function persistRun() {
     maxCombo: snapshot.maxCombo,
     hits: snapshot.hits,
     misses: snapshot.misses,
+    extensionsLeft: snapshot.extensionsLeft,
+    extensionsUsed: snapshot.extensionsUsed,
   });
 }
 
-// 이번 배틀을 시작할 때의 최고 점수 — 결과 화면의 NEW BEST 판정 기준입니다.
 let baselineBest = battle.snapshot().records.bestScore;
 
 const timer = createCountdown({
@@ -43,14 +63,11 @@ const timer = createCountdown({
   onExpire: handleTimeout,
 });
 
-// 타이머 표시 상태: running | paused | explain | idle
-let timerView = { mode: 'idle', ratio: 1, seconds: 0, duration: 20 };
-
-// 패배 결과 화면을 이미 열었는지 — 마지막 오답의 해설을 먼저 보여 주고 나서 엽니다.
+let timerView = { mode: 'idle', ratio: 1, seconds: 0, duration: 35 };
 let defeatScreen = battle.snapshot().hp === 0;
-
-// 누적 오답이 하나도 없는데 `오답풀기`를 눌렀을 때 보여 주는 안내 화면.
 let lifetimeNotice = false;
+const selectedNoteIds = new Set();
+let closeWordTooltip = () => {};
 
 /* ───────────────────────── 타이머 ───────────────────────── */
 
@@ -62,7 +79,7 @@ function paintTimer() {
 
   const duration = timerView.duration;
   const ratio = Math.min(Math.max(timerView.ratio, 0), 1);
-  const warning = timerView.mode === 'running' && timerView.seconds <= 5;
+  const warning = timerView.mode === 'running' && timerView.seconds <= BATTLE_RULES.warningSeconds;
 
   pill.classList.toggle('is-warning', warning);
   pill.classList.toggle('is-paused', timerView.mode === 'paused');
@@ -90,7 +107,10 @@ function beginQuestion() {
     return;
   }
 
-  const duration = timeLimitFor(question);
+  const baseDuration = timeLimitFor(question);
+  const extended = controller.isExtended(question.id);
+  const duration = baseDuration + (extended ? BATTLE_RULES.extensionSeconds : 0);
+
   if (controller.answerAt(question.id)) {
     timer.stop();
     timerView = { mode: 'explain', ratio: 0, seconds: 0, duration };
@@ -106,17 +126,60 @@ function beginQuestion() {
 function handleTimeout() {
   const question = controller.current();
   if (!question || controller.answerAt(question.id) || controller.isFinished()) return;
-  settleAnswer(null, { timeRatio: 0, timedOut: true });
+  settleAnswer(null, { timeRatio: 0, timedOut: true, elapsedMs: timer.elapsedMs() });
+}
+
+function handleExtend() {
+  const question = controller.current();
+  if (!question || controller.answerAt(question.id) || controller.isFinished()) return;
+  if (controller.isExtended(question.id)) return;
+  if (!timer.isRunning()) return;
+  if (!battle.extend()) return;
+
+  controller.markExtended(question.id);
+  const res = timer.extend(BATTLE_RULES.extensionSeconds);
+  if (res.ok) {
+    timerView = {
+      ...timerView,
+      duration: res.duration,
+      seconds: res.secondsLeft,
+      ratio: res.ratio,
+    };
+  }
+  persistRun();
+
+  const btn = document.getElementById('extendBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.classList.add('is-used');
+    const countEl = btn.querySelector('.extend-count');
+    if (countEl) countEl.textContent = `(${battle.snapshot().extensionsLeft}/${BATTLE_RULES.maxExtensionsPerSet})`;
+  }
+  paintTimer();
+  showToast(`+${BATTLE_RULES.extensionSeconds}초 연장! (남은 ${battle.snapshot().extensionsLeft}회)`, 'combo');
 }
 
 /* ───────────────────────── 채점 ───────────────────────── */
 
-function settleAnswer(choiceIndex, { timeRatio, timedOut = false }) {
-  const result = timedOut ? controller.answer(null, { timedOut: true }) : controller.answer(choiceIndex);
+function settleAnswer(choiceIndex, { timeRatio, timedOut = false, elapsedMs = null }) {
+  const question = controller.current();
+  if (!question) return;
+  const usedExtension = controller.isExtended(question.id);
+  const activeMs = elapsedMs ?? timer.elapsedMs();
+  const timeLimitSec = timeLimitFor(question) + (usedExtension ? BATTLE_RULES.extensionSeconds : 0);
+
+  const result = timedOut
+    ? controller.answer(null, { timedOut: true, elapsedMs: activeMs, extended: usedExtension, timeLimitSec })
+    : controller.answer(choiceIndex, { elapsedMs: activeMs, extended: usedExtension, timeLimitSec });
   if (!result) return;
 
   timer.stop();
-  const event = battle.answer({ correct: result.record.correct, timeRatio, timedOut });
+  const event = battle.answer({
+    correct: result.record.correct,
+    timeRatio,
+    timedOut,
+    extended: usedExtension,
+  });
 
   const snapshot = battle.snapshot();
   if (snapshot.records.bestScore > baselineBest || snapshot.records.maxCombo > 0) {
@@ -124,7 +187,7 @@ function settleAnswer(choiceIndex, { timeRatio, timedOut = false }) {
   }
   persistRun();
 
-  timerView = { mode: 'explain', ratio: Math.max(timeRatio, 0), seconds: 0, duration: timeLimitFor(result.question) };
+  timerView = { mode: 'explain', ratio: Math.max(timeRatio, 0), seconds: 0, duration: timeLimitSec };
   refresh({ event });
   playEffects(event);
   scrollToFeedback();
@@ -132,7 +195,54 @@ function settleAnswer(choiceIndex, { timeRatio, timedOut = false }) {
 
 /* ───────────────────────── 화면 ───────────────────────── */
 
+function updateSpeechUi() {
+  const btn = document.getElementById('speakSentenceBtn');
+  if (btn) {
+    btn.classList.toggle('is-speaking', speaking);
+    btn.setAttribute('aria-pressed', String(speaking));
+    const label = btn.querySelector('.speech-label');
+    if (label) label.textContent = speaking ? '읽기 정지' : '문장 듣기';
+  }
+  const rateBtn = document.getElementById('speechRateBtn');
+  if (rateBtn) {
+    const rate = speech.getRate();
+    rateBtn.textContent = `${rate}x`;
+    rateBtn.setAttribute('aria-label', `음성 속도 변경 (현재 ${rate}배속)`);
+  }
+}
+
+function toggleSentenceSpeech() {
+  if (!speech.isSupported()) return;
+  if (speech.isSpeaking() || speaking) {
+    speech.stop();
+    speaking = false;
+    updateSpeechUi();
+    return;
+  }
+  const question = controller.current();
+  if (!question || controller.isFinished()) return;
+  const text = speechTextForQuestion(question, Boolean(controller.answerAt(question.id)));
+  speaking = speech.speak(text, {
+    onStart: () => {
+      speaking = true;
+      updateSpeechUi();
+    },
+    onEnd: () => {
+      speaking = false;
+      updateSpeechUi();
+    },
+    onError: () => {
+      speaking = false;
+      updateSpeechUi();
+    },
+  });
+  updateSpeechUi();
+}
+
 function refresh({ event = null, restartTimer = false, focusSelector = null, scrollTop = false } = {}) {
+  closeWordTooltip();
+  speech.stop();
+  speaking = false;
   const snapshot = battle.snapshot();
   const showingResult = controller.isFinished() || defeatScreen;
   renderQuiz(controller, snapshot, {
@@ -141,6 +251,9 @@ function refresh({ event = null, restartTimer = false, focusSelector = null, scr
     previousBest: baselineBest,
     defeat: defeatScreen,
     lifetimeEmpty: lifetimeNotice,
+    selectedNoteIds,
+    speechRate: speech.getRate(),
+    speaking,
   });
 
   if (showingResult) hideToast();
@@ -160,7 +273,11 @@ function refresh({ event = null, restartTimer = false, focusSelector = null, scr
 
   if (controller.isFinished()) {
     const { answered, correct } = controller.stats();
-    recordStore.merge({ bestScore: snapshot.score, maxCombo: snapshot.maxCombo, bestAccuracy: Math.round((correct / Math.max(answered, 1)) * 100) });
+    recordStore.merge({
+      bestScore: snapshot.score,
+      maxCombo: snapshot.maxCombo,
+      bestAccuracy: Math.round((correct / Math.max(answered, 1)) * 100),
+    });
   }
 }
 
@@ -176,7 +293,6 @@ function startNewBattle() {
 const COMPACT_QUERY = '(max-width: 760px)';
 const STICKY_HEADER = 64;
 
-/** 다음 문제·새 배틀에서 문제 카드 상단으로 돌아갑니다(좁은 화면). */
 function scrollToPanelTop() {
   if (!window.matchMedia(COMPACT_QUERY).matches) return;
   const panel = document.querySelector('.arena-panel');
@@ -185,7 +301,6 @@ function scrollToPanelTop() {
   window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
 }
 
-/** 답을 고르면 해설이 화면에 들어오게 합니다(좁은 화면). */
 function scrollToFeedback() {
   if (!window.matchMedia(COMPACT_QUERY).matches) return;
   const panel = document.querySelector('.feedback-panel:not(.hidden)');
@@ -201,7 +316,6 @@ const bodyFlashTimers = new Map();
 const scoreFormat = new Intl.NumberFormat('ko-KR');
 
 function showToast(text, tone = 'combo') {
-  // 결과 화면에서는 배틀 토스트를 띄우지 않습니다. (지연된 연출 포함)
   if (controller.isFinished() || defeatScreen) return;
   const toast = document.getElementById('battleToast');
   if (!toast) return;
@@ -222,7 +336,6 @@ function hideToast() {
 
 function flashBody(className, duration = 480) {
   document.body.classList.remove(className);
-  // 애니메이션을 다시 시작하려면 레이아웃을 한 번 읽어야 합니다.
   void document.body.offsetWidth;
   document.body.classList.add(className);
   window.clearTimeout(bodyFlashTimers.get(className));
@@ -235,7 +348,6 @@ function flashBody(className, duration = 480) {
 function pulse(element) {
   if (!element) return;
   element.classList.remove('is-pulse');
-  // 애니메이션을 다시 시작하려면 레이아웃을 한 번 읽어야 합니다.
   void element.offsetWidth;
   element.classList.add('is-pulse');
   window.setTimeout(() => element.classList.remove('is-pulse'), 520);
@@ -308,7 +420,6 @@ function openLifetimeNotice() {
   refresh();
 }
 
-/** 누적 오답이 많은 문제부터 새 배틀을 시작합니다. */
 function startLifetimeBattle() {
   const count = controller.startLifetime();
   if (!count) {
@@ -322,19 +433,238 @@ function startLifetimeBattle() {
   scrollToPanelTop();
 }
 
+function initWordTooltip(page) {
+  const tooltip = document.getElementById('wordTooltip');
+  if (!tooltip) return () => {};
+
+  const probe = document.createElement('div');
+  probe.popover = 'hint';
+  const supportsHint = probe.popover === 'hint';
+  const supportsPopover = typeof tooltip.showPopover === 'function';
+
+  if (supportsPopover && !supportsHint) {
+    document.addEventListener(
+      'beforetoggle',
+      (evt) => {
+        if (evt.target === tooltip && evt.newState === 'open') {
+          tooltip.popover = 'auto';
+        }
+      },
+      true
+    );
+  }
+
+  let activeToken = null;
+  let pinned = false;
+  let openTimer = null;
+  let closeTimer = null;
+
+  const isOpen = () =>
+    supportsPopover ? tooltip.matches(':popover-open') : tooltip.classList.contains('is-open');
+
+  const positionTooltip = (token) => {
+    const rect = token.getBoundingClientRect();
+    const tipRect = tooltip.getBoundingClientRect();
+    const pad = 12;
+    const gap = 8;
+    const maxLeft = Math.max(pad, window.innerWidth - tipRect.width - pad);
+    const idealLeft = rect.left + rect.width / 2 - tipRect.width / 2;
+    const left = Math.min(Math.max(idealLeft, pad), maxLeft);
+    const fitsAbove = rect.top - tipRect.height - gap >= pad;
+    const top = fitsAbove
+      ? rect.top - tipRect.height - gap
+      : Math.min(rect.bottom + gap, Math.max(pad, window.innerHeight - tipRect.height - pad));
+    tooltip.style.left = `${Math.round(left)}px`;
+    tooltip.style.top = `${Math.round(top)}px`;
+  };
+
+  const hide = () => {
+    window.clearTimeout(openTimer);
+    window.clearTimeout(closeTimer);
+    if (activeToken) {
+      activeToken.classList.remove('is-active-word');
+      activeToken.removeAttribute('aria-describedby');
+    }
+    activeToken = null;
+    pinned = false;
+    if (supportsPopover) {
+      if (tooltip.matches(':popover-open')) {
+        try {
+          tooltip.hidePopover();
+        } catch {}
+      }
+    } else {
+      tooltip.classList.remove('is-open');
+    }
+  };
+
+  const show = (token, { pin = false } = {}) => {
+    const entry = lookupWord(token.dataset.quizWord || token.textContent);
+    if (!entry) return;
+
+    window.clearTimeout(openTimer);
+    window.clearTimeout(closeTimer);
+
+    if (activeToken && activeToken !== token) {
+      activeToken.classList.remove('is-active-word');
+      activeToken.removeAttribute('aria-describedby');
+    }
+    activeToken = token;
+    pinned = pin;
+    token.classList.toggle('is-active-word', pin);
+    token.setAttribute('aria-describedby', 'wordTooltip');
+
+    const lemmaHtml =
+      entry.lemma !== entry.word
+        ? `<span class="word-tooltip-lemma" lang="en">(${escapeHtml(entry.lemma)})</span>`
+        : '';
+    const speakWordHtml = speech.isSupported()
+      ? `<button type="button" class="word-tooltip-speak" data-quiz-action="speak-word" data-word="${escapeHtml(
+          entry.word
+        )}" aria-label="${escapeHtml(entry.word)} 발음 듣기" title="발음 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>`
+      : '';
+    tooltip.innerHTML = `
+      <div class="word-tooltip-head">
+        <strong lang="en">${escapeHtml(entry.word)}</strong>
+        ${lemmaHtml}
+        ${speakWordHtml}
+      </div>
+      <p class="word-tooltip-meaning">${escapeHtml(entry.meaning)}</p>
+    `;
+
+    if (supportsPopover) {
+      if (!tooltip.matches(':popover-open')) {
+        try {
+          tooltip.showPopover();
+        } catch {
+          tooltip.classList.add('is-open');
+        }
+      }
+    } else {
+      tooltip.classList.add('is-open');
+    }
+    positionTooltip(token);
+  };
+
+  const scheduleClose = () => {
+    if (pinned) return;
+    window.clearTimeout(openTimer);
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(() => {
+      if (!pinned) hide();
+    }, 160);
+  };
+
+  page.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch' || pinned) return;
+    const token = event.target.closest('.q-word-token');
+    if (!token) return;
+    window.clearTimeout(closeTimer);
+    window.clearTimeout(openTimer);
+    if (isOpen()) {
+      show(token, { pin: false });
+    } else {
+      openTimer = window.setTimeout(() => show(token, { pin: false }), 90);
+    }
+  });
+
+  page.addEventListener('pointerout', (event) => {
+    if (event.pointerType === 'touch' || pinned) return;
+    const token = event.target.closest('.q-word-token');
+    if (!token) return;
+    const related = event.relatedTarget;
+    if (related && (related === tooltip || tooltip.contains(related) || related.closest?.('.q-word-token') === token)) {
+      return;
+    }
+    scheduleClose();
+  });
+
+  tooltip.addEventListener('pointerenter', () => {
+    window.clearTimeout(closeTimer);
+  });
+
+  tooltip.addEventListener('pointerleave', () => {
+    scheduleClose();
+  });
+
+  page.addEventListener('click', (event) => {
+    const token = event.target.closest('.q-word-token');
+    if (token) {
+      event.stopPropagation();
+      if (pinned && activeToken === token && isOpen()) {
+        hide();
+      } else {
+        show(token, { pin: true });
+      }
+      return;
+    }
+    if (!tooltip.contains(event.target)) {
+      hide();
+    }
+  });
+
+  page.addEventListener('focusin', (event) => {
+    const token = event.target.closest('.q-word-token');
+    if (!token) return;
+    show(token, { pin: false });
+  });
+
+  page.addEventListener('focusout', (event) => {
+    const token = event.target.closest('.q-word-token');
+    if (!token || pinned) return;
+    const related = event.relatedTarget;
+    if (related && (related === tooltip || tooltip.contains(related))) return;
+    scheduleClose();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && isOpen()) {
+      hide();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (activeToken && isOpen()) positionTooltip(activeToken);
+  });
+
+  return hide;
+}
+
 function bindQuizPage(page) {
+  closeWordTooltip = initWordTooltip(page);
+  page.addEventListener('change', (event) => {
+    const checkbox = event.target.closest('[data-quiz-action="toggle-note-select"]');
+    if (!checkbox) return;
+    const qid = checkbox.dataset.questionId;
+    if (!qid) return;
+    if (checkbox.checked) selectedNoteIds.add(qid);
+    else selectedNoteIds.delete(qid);
+    const bulkBtn = document.querySelector('[data-quiz-action="dismiss-selected"]');
+    if (bulkBtn) {
+      const count = selectedNoteIds.size;
+      bulkBtn.disabled = count === 0;
+      bulkBtn.textContent = count ? `선택 삭제 (${count})` : '선택 삭제';
+    }
+  });
+
   page.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-quiz-action]');
     if (!trigger || trigger.disabled) return;
 
     const { quizAction } = trigger.dataset;
+    if (quizAction === 'toggle-note-select') return;
 
     if (quizAction === 'answer') {
       const choiceIndex = Number(trigger.dataset.choice);
       if (!Number.isInteger(choiceIndex)) return;
       if (controller.answerAt(controller.current()?.id)) return;
       const timeRatio = timer.isRunning() ? timer.snapshot().ratio : 0;
-      settleAnswer(choiceIndex, { timeRatio });
+      settleAnswer(choiceIndex, { timeRatio, elapsedMs: timer.elapsedMs() });
+      return;
+    }
+
+    if (quizAction === 'extend') {
+      handleExtend();
       return;
     }
 
@@ -350,9 +680,64 @@ function bindQuizPage(page) {
       return;
     }
 
+    if (quizAction === 'next-set') {
+      const next = controller.advanceToNextSet();
+      if (!next) return;
+      lifetimeNotice = false;
+      resetTranslations();
+      startNewBattle();
+      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)', scrollTop: true });
+      return;
+    }
+
+    if (quizAction === 'book') {
+      const { bookId } = trigger.dataset;
+      if (!controller.selectBook(bookId)) return;
+      lifetimeNotice = false;
+      resetTranslations();
+      startNewBattle();
+      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      scrollToPanelTop();
+      return;
+    }
+
+    if (quizAction === 'set') {
+      const rawSet = trigger.dataset.setId || '';
+      const targetSet = rawSet === '' ? null : rawSet;
+      if (!controller.selectSet(targetSet)) return;
+      lifetimeNotice = false;
+      resetTranslations();
+      startNewBattle();
+      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      scrollToPanelTop();
+      return;
+    }
+
     if (quizAction === 'translation') {
       const question = controller.current();
       if (question) updateTranslationBlock(question.id);
+      return;
+    }
+
+    if (quizAction === 'speak-sentence') {
+      toggleSentenceSpeech();
+      return;
+    }
+
+    if (quizAction === 'cycle-speech-rate') {
+      const nextRate = speech.cycleRate();
+      updateSpeechUi();
+      showToast(`음성 속도 ${nextRate}x`, 'combo');
+      return;
+    }
+
+    if (quizAction === 'speak-word') {
+      const word = trigger.dataset.word;
+      if (word) {
+        speaking = false;
+        updateSpeechUi();
+        speech.speak(word);
+      }
       return;
     }
 
@@ -383,11 +768,50 @@ function bindQuizPage(page) {
       return;
     }
 
+    if (quizAction === 'dismiss-note') {
+      const qid = trigger.dataset.questionId;
+      if (!qid) return;
+      selectedNoteIds.delete(qid);
+      const wasLifetime = controller.mode() === 'lifetime';
+      controller.dismissWrongNote(qid);
+      if (wasLifetime && controller.lifetimeCount() === 0) {
+        startNewBattle();
+      }
+      refresh({ restartTimer: wasLifetime });
+      return;
+    }
+
+    if (quizAction === 'dismiss-selected') {
+      if (!selectedNoteIds.size) return;
+      const ids = [...selectedNoteIds];
+      selectedNoteIds.clear();
+      const wasLifetime = controller.mode() === 'lifetime';
+      controller.dismissWrongNotes(ids);
+      if (wasLifetime && controller.lifetimeCount() === 0) {
+        startNewBattle();
+      }
+      refresh({ restartTimer: wasLifetime });
+      return;
+    }
+
+    if (quizAction === 'export-analytics') {
+      const json = controller.lifetime.exportJson();
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(json).then(
+          () => showToast('오답 분석 JSON을 클립보드에 복사했어요', 'combo'),
+          () => window.prompt('오답 분석 JSON (복사해서 사용하세요):', json)
+        );
+      } else {
+        window.prompt('오답 분석 JSON (복사해서 사용하세요):', json);
+      }
+      return;
+    }
+
     if (quizAction === 'restart') {
       const { answered } = controller.stats();
       const label =
-        controller.mode() === 'review' ? '복습 문제' : controller.mode() === 'lifetime' ? '오답풀기 문제' : '현재 유형';
-      if (answered > 0 && !window.confirm(`${label}의 푼 기록을 지우고 새 배틀을 시작할까요?\n\n누적 오답 통계는 그대로 유지됩니다.`)) return;
+        controller.mode() === 'review' ? '복습 문제' : controller.mode() === 'lifetime' ? '오답풀기 문제' : '현재 세트';
+      if (answered > 0 && !window.confirm(`${label}의 푼 기록을 지우고 새 배틀을 시작할까요?\n\n오답 노트는 그대로 유지됩니다.`)) return;
       lifetimeNotice = false;
       controller.restart();
       resetTranslations();
@@ -418,9 +842,11 @@ function bindQuizPage(page) {
     }
   });
 
-  // 탭이 가려지면 타이머를 멈춰 시간 공정성을 지킵니다.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      speech.stop();
+      speaking = false;
+      updateSpeechUi();
       if (timer.pause()) {
         timerView = { ...timerView, mode: 'paused', ratio: timer.ratio(), seconds: timer.secondsLeft() };
         paintTimer();
@@ -434,27 +860,42 @@ function bindQuizPage(page) {
     }
   });
 
-  // 키보드: 1~4 또는 A~D로 답 고르기, Enter·→로 다음 문제
+  window.addEventListener('beforeunload', () => speech.stop());
+
+  // 키보드: 1~4 또는 A~D 답 고르기, E 시간 연장, S 문장 듣기, Enter·→ 다음 문제
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    // 누적 오답 안내 화면에서는 문제가 보이지 않으므로 키 입력을 받지 않습니다.
     if (lifetimeNotice) return;
     const tag = event.target instanceof Element ? event.target.tagName : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
     const key = event.key.toLowerCase();
+    if (key === 's' && !controller.isFinished()) {
+      event.preventDefault();
+      toggleSentenceSpeech();
+      return;
+    }
+    if (key === 'e' && !controller.isFinished()) {
+      event.preventDefault();
+      handleExtend();
+      return;
+    }
+
     const choiceByKey = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 };
     if (key in choiceByKey && !controller.isFinished()) {
       const question = controller.current();
       if (question && !controller.answerAt(question.id)) {
         event.preventDefault();
         const timeRatio = timer.isRunning() ? timer.snapshot().ratio : 0;
-        settleAnswer(choiceByKey[key], { timeRatio });
+        settleAnswer(choiceByKey[key], { timeRatio, elapsedMs: timer.elapsedMs() });
       }
       return;
     }
 
     if (key === 'enter' || key === 'arrowright') {
+      if (key === 'enter' && event.target instanceof Element && event.target.closest('.q-word-token')) {
+        return;
+      }
       const nextBtn = page.querySelector('[data-quiz-action="next"]:not(:disabled)');
       if (nextBtn) {
         event.preventDefault();

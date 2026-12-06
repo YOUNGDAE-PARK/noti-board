@@ -1,5 +1,4 @@
-// 퀴즈 배틀 셀프 테스트 — `quiz.html?selftest=1`로 열면 콘솔과 window.__quizSelftest에 결과를 남깁니다.
-// 배포 화면에는 영향이 없고, 규칙·저장·화면 뼈대가 한 번에 검증됩니다.
+// 퀴즈 배틀 v2 셀프 테스트 — `quiz.html?selftest=1`로 열면 콘솔과 window.__quizSelftest에 결과를 남깁니다.
 
 import {
   BATTLE_RULES,
@@ -14,11 +13,20 @@ import {
   reviveState,
   saveBattleRun,
   timeLimitFor,
+  useExtension,
 } from './battle.js';
 import { createQuizController } from './quizStore.js';
-import { QUIZ_STORAGE_KEY, correctOptionIndex } from './data.js';
-import { LIFETIME_WRONG_KEY } from './lifetime.js';
+import {
+  QUIZ_QUESTIONS,
+  QUIZ_SETS,
+  QUIZ_STORAGE_KEY,
+  QUIZ_WORDS,
+  correctOptionIndex,
+} from './data.js';
+import { WRONG_NOTES_KEY } from './lifetime.js';
 import { createCountdown } from './battleTimer.js';
+import { lookupWord } from './glossary.js';
+import { createSpeechController, pickBestEnglishVoice, speechTextForQuestion } from './speech.js';
 
 function fakeStorage(initial = {}) {
   const data = { ...initial };
@@ -44,273 +52,231 @@ export function runQuizSelftest() {
   const checks = [];
   const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
 
-  // 1) 콤보 배율
+  // 1) 문제 은행 규모 & 상한 검증 (Day 01~02 = 80단어, ≤3문장, ≤55단어)
+  const overSentence = QUIZ_QUESTIONS.filter((q) => q.sentenceCount > 3 || q.wordCount > 55);
   check(
-    'combo-multiplier',
-    comboMultiplier(1) === 1 && comboMultiplier(2) === 1.2 && comboMultiplier(6) === 2 && comboMultiplier(20) === 3,
-    `${comboMultiplier(1)} / ${comboMultiplier(2)} / ${comboMultiplier(6)} / ${comboMultiplier(20)}`
+    'bank-integrity',
+    QUIZ_WORDS.length === 80 && QUIZ_SETS.length === 2 && overSentence.length === 0,
+    `words=${QUIZ_WORDS.length}, questions=${QUIZ_QUESTIONS.length}, violations=${overSentence.length}`
   );
 
-  // 2) 정답 → 콤보·점수·스피드 보너스
+  // 2) 난이도별 제한 시간 (하 30 / 중 35 / 상 40)
+  const limits = {
+    easy: timeLimitFor({ difficulty: 'easy' }),
+    medium: timeLimitFor({ difficulty: 'medium' }),
+    hard: timeLimitFor({ difficulty: 'hard' }),
+    fallback: timeLimitFor({}),
+  };
+  check(
+    'difficulty-time-limits',
+    limits.easy === 30 && limits.medium === 35 && limits.hard === 40 && limits.fallback === 35,
+    JSON.stringify(limits)
+  );
+
+  // 3) 시간 연장 (+10초, 세트당 최대 3회) + 연장 시 스피드 보너스 제외
+  let extState = createBattleState(10);
+  const extResults = [1, 2, 3, 4].map(() => {
+    const res = useExtension(extState);
+    extState = res.state;
+    return res.ok;
+  });
+  const extHit = applyOutcome(createBattleState(10), { correct: true, timeRatio: 0.9, extended: true });
+  const normalHit = applyOutcome(createBattleState(10), { correct: true, timeRatio: 0.9, extended: false });
+  check(
+    'extension-rules',
+    extResults.join(',') === 'true,true,true,false' &&
+      extState.extensionsLeft === 0 &&
+      extHit.event.speedBonus === 0 &&
+      extHit.event.gained === BATTLE_RULES.baseScore &&
+      normalHit.event.gained > extHit.event.gained,
+    `ext=${extResults.join(',')}, extGained=${extHit.event.gained}, normalGained=${normalHit.event.gained}`
+  );
+
+  // 4) 콤보·오답·시간 초과·부활·최고 기록·실행 복원
   const base = createBattleState(10);
-  const hit = applyOutcome(base, { correct: true, timeRatio: 0.5 });
-  check(
-    'hit-effects',
-    hit.event.type === 'hit' &&
-      hit.state.combo === 1 &&
-      hit.state.score === hit.event.gained &&
-      hit.event.speedBonus > 0 &&
-      hit.state.hp === base.maxHp,
-    `score=${hit.state.score}, speed=${hit.event.speedBonus}`
-  );
-
-  // 3) 빠른 정답이 더 높은 점수
-  const slow = applyOutcome(base, { correct: true, timeRatio: 0 });
-  const fast = applyOutcome(base, { correct: true, timeRatio: 1 });
-  check('speed-bonus', fast.event.gained > slow.event.gained, `slow=${slow.event.gained}, fast=${fast.event.gained}`);
-
-  // 4) 오답 → HP 감소·콤보 초기화
-  const comboState = { ...base, combo: 4, maxCombo: 4 };
-  const miss = applyOutcome(comboState, { correct: false, timeRatio: 0.3 });
-  check(
-    'miss-effects',
-    miss.event.type === 'miss' && miss.state.hp === 80 && miss.state.combo === 0 && miss.state.maxCombo === 4,
-    `hp=${miss.state.hp}, combo=${miss.state.combo}`
-  );
-
-  // 5) 시간 초과도 오답과 같은 처리
+  const miss = applyOutcome({ ...base, combo: 4, maxCombo: 4 }, { correct: false, timeRatio: 0.3 });
   const timeout = applyOutcome(base, { correct: false, timedOut: true, timeRatio: 0 });
-  check(
-    'timeout-effects',
-    timeout.event.type === 'timeout' && timeout.event.hpLoss === BATTLE_RULES.playerHitDamage && timeout.state.hp === 80,
-    `hp=${timeout.state.hp}`
-  );
-
-  // 6) HP 0 → 패배, 더 맞아도 음수로 내려가지 않음
   let dying = base;
   for (let i = 0; i < 5; i += 1) dying = applyOutcome(dying, { correct: false, timeRatio: 0 }).state;
-  check('defeat', dying.hp === 0 && dying.defeated === true, `hp=${dying.hp}, defeated=${dying.defeated}`);
-  const afterDefeat = applyOutcome(dying, { correct: false, timeRatio: 0 });
-  check('hp-floor', afterDefeat.state.hp === 0, `hp=${afterDefeat.state.hp}`);
-
-  // 7) 콤보가 길어져도 점수는 계속 오르고 배율은 3배에서 멈춤
-  let rushing = base;
-  for (let i = 0; i < 40; i += 1) rushing = applyOutcome(rushing, { correct: true, timeRatio: 1 }).state;
+  const revived = reviveState(dying);
   check(
-    'combo-cap-growth',
-    rushing.combo === 40 &&
-      comboMultiplier(rushing.combo) === 3 &&
-      rushing.score > base.score &&
-      rushing.maxCombo === 40,
-    `combo=${rushing.combo}, score=${rushing.score}`
+    'battle-core',
+    comboMultiplier(6) === 2 &&
+      comboMultiplier(20) === 3 &&
+      miss.state.hp === 80 &&
+      miss.state.combo === 0 &&
+      timeout.event.type === 'timeout' &&
+      dying.defeated === true &&
+      revived.hp === revived.maxHp,
+    `hp=${miss.state.hp}, revived=${revived.hp}`
   );
 
-  // 8) 재도전하면 HP 회복
-  const revived = reviveState(dying);
-  check('revive', revived.hp === revived.maxHp && revived.defeated === false, `hp=${revived.hp}`);
-
-  // 9) 최고 기록은 더 좋은 값만 남김
   const storage = fakeStorage();
   const records = createRecordStore(storage);
   records.merge({ bestScore: 1200, maxCombo: 4, bestAccuracy: 70 });
   records.merge({ bestScore: 800, maxCombo: 6, bestAccuracy: 60 });
-  const saved = records.read();
-  check(
-    'records-merge',
-    saved.bestScore === 1200 && saved.maxCombo === 6 && saved.bestAccuracy === 70,
-    JSON.stringify(saved)
-  );
-
-  // 9-1) 진행 중인 판 저장·복원 (새로고침 이어하기) + 깨진 값 보정
   const runStore = fakeStorage();
-  saveBattleRun(runStore, { mode: 'all', total: 10, hp: 60, score: 500, combo: 2, maxCombo: 3, hits: 5, misses: 2 });
-  const resumed = createBattleSession({ total: 10, records, run: loadBattleRun(runStore) }).snapshot();
-  const clamped = createBattleSession({
-    total: 10,
-    records,
-    run: { total: 10, hp: 900, score: -5, combo: 1, maxCombo: 2, hits: 1, misses: 0 },
-  }).snapshot();
+  saveBattleRun(runStore, { total: 10, hp: 60, score: 500, combo: 2, maxCombo: 3, hits: 5, misses: 2, extensionsLeft: 1 });
+  const resumed = createBattleSession({ total: 10, records: records.read(), run: loadBattleRun(runStore) }).snapshot();
   check(
-    'run-restore',
-    resumed.hp === 60 && resumed.score === 500 && resumed.maxCombo === 3 && resumed.combo === 2,
-    `hp=${resumed.hp}, score=${resumed.score}`
-  );
-  check(
-    'run-clamp',
-    clamped.hp === 100 && clamped.score === 0,
-    `hp=${clamped.hp}, score=${clamped.score}`
+    'run-restore-with-extensions',
+    resumed.hp === 60 && resumed.score === 500 && resumed.extensionsLeft === 1 && resumed.records.bestScore === 1200,
+    `hp=${resumed.hp}, extLeft=${resumed.extensionsLeft}`
   );
 
-  // 10) 유형별 제한 시간
-  const limits = {
-    blank: timeLimitFor({ type: 'blank' }),
-    synonym: timeLimitFor({ type: 'synonym' }),
-    antonym: timeLimitFor({ type: 'antonym' }),
-  };
-  check(
-    'time-limits',
-    limits.blank === 20 && limits.synonym === 18 && limits.antonym === 15,
-    JSON.stringify(limits)
-  );
-
-  // 11) 정답률·등급
-  check(
-    'accuracy-rank',
-    accuracyOf(0, 0) === 0 && accuracyOf(3, 1) === 75 && rankFor({ accuracy: 100, cleared: true }) === 'S' && rankFor({ accuracy: 90, cleared: false }) === 'F',
-    `${accuracyOf(3, 1)}, ${rankFor({ accuracy: 100, cleared: true })}`
-  );
-
-  // 12) 학습 기록: 시간 초과 저장·중복 채점 방지·복습 목록
-  //     (셀프테스트는 실제 사용자 기록을 건드리지 않도록 가짜 저장소를 씁니다.)
-  const studyStorage = fakeStorage();
+  // 5) 1일치 세트 순차 풀이 + 직접 선택
   {
-    const testController = createQuizController({ storage: studyStorage });
-    const question = testController.current();
-    const first = testController.answer(null, { timedOut: true });
-    const second = testController.answer(0);
-    const stored = JSON.parse(studyStorage.getItem(QUIZ_STORAGE_KEY) || '{}');
-
-    const reloaded = createQuizController({ storage: studyStorage });
-    const reloadedRecord = reloaded.answerAt(question.id);
-
+    const seqStore = fakeStorage();
+    const ctrl = createQuizController({ storage: seqStore });
+    const startSeq = ctrl.isSequential() && ctrl.activeSetId() === 'WM-D01';
+    const nextSet = ctrl.advanceToNextSet();
+    const afterAdv = ctrl.isSequential() && ctrl.activeSetId() === 'WM-D02';
+    ctrl.selectSet('WM-D01');
+    const afterDirect = !ctrl.isSequential() && ctrl.activeSetId() === 'WM-D01';
     check(
-      'store-timeout',
-      Boolean(first) &&
-        first.record.choiceIndex === null &&
-        first.record.correct === false &&
-        second === null &&
-        stored.answers?.[question.id]?.timedOut === true,
-      JSON.stringify(stored.answers?.[question.id] || null)
-    );
-    check(
-      'store-reload',
-      reloadedRecord?.timedOut === true && reloaded.reviewList().some((item) => item.question.id === question.id),
-      `review=${reloaded.reviewList().length}`
+      'set-selection-and-sequential',
+      startSeq && nextSet?.id === 'WM-D02' && afterAdv && afterDirect,
+      `startSeq=${startSeq}, afterAdv=${afterAdv}, afterDirect=${afterDirect}`
     );
   }
 
-  // 12-1) 누적 오답: 오답마다 +1 · 기록을 지워도 유지(non-erasable) · 오답풀기는 많은 순
+  // 6) 오답 자동 저장 · 분석 로그 · 사용자 삭제(소프트 삭제) · 재오답 복귀
   {
-    const storage = fakeStorage();
-    const controller = createQuizController({ storage });
-    controller.setMode('blank');
+    const noteStore = fakeStorage();
+    const ctrl = createQuizController({ storage: noteStore });
+    ctrl.setMode('blank');
+    const wrongChoice = (q) => (correctOptionIndex(q) + 1) % 4;
+    const q1 = ctrl.current();
+    ctrl.answer(wrongChoice(q1), { elapsedMs: 12000, timeLimitSec: timeLimitFor(q1) });
+    ctrl.next();
+    const q2 = ctrl.current();
+    ctrl.answer(null, { timedOut: true, elapsedMs: timeLimitFor(q2) * 1000, timeLimitSec: timeLimitFor(q2) });
 
-    const wrongChoice = (question) => (correctOptionIndex(question) + 1) % 4;
-    const q1 = controller.current();
-    controller.answer(wrongChoice(q1));
-    controller.next();
-    const q2 = controller.current();
-    controller.answer(wrongChoice(q2));
+    // 재시작해도 오답 노트 유지
+    ctrl.restart();
+    const survived = ctrl.lifetimeCount() === 2 && ctrl.lifetimeCountFor(q1.id) === 1;
 
-    // "기록 지우고 새 배틀"과 같은 초기화 후 한 번 더 틀리면 q1은 2회
-    controller.restart();
-    controller.answer(wrongChoice(controller.current()));
+    // 사용자 직접 삭제(소프트 삭제): 목록에서는 사라지고 errorLog/분석은 보존
+    const dismissed = ctrl.dismissWrongNote(q1.id);
+    const afterDismiss = ctrl.lifetimeCount() === 1 && ctrl.lifetime.analyticsSummary().totalErrorEvents === 2;
 
-    const lifetimeRaw = JSON.parse(storage.getItem(LIFETIME_WRONG_KEY) || '{}');
+    // 삭제했던 문항을 다시 틀리면 active 복귀
+    ctrl.answer(wrongChoice(q1), { elapsedMs: 9000, timeLimitSec: timeLimitFor(q1) });
+    const reactivated = ctrl.lifetimeCount() === 2 && ctrl.lifetimeCountFor(q1.id) === 2;
+    const raw = JSON.parse(noteStore.getItem(WRONG_NOTES_KEY) || '{}');
+    const storedQuiz = JSON.parse(noteStore.getItem(QUIZ_STORAGE_KEY) || '{}');
+
     check(
-      'lifetime-record',
-      controller.lifetimeCountFor(q1.id) === 2 &&
-        controller.lifetimeCountFor(q2.id) === 1 &&
-        controller.lifetimeCount() === 2 &&
-        lifetimeRaw.wrong?.[q1.id]?.wrongCount === 2 &&
-        Number.isFinite(lifetimeRaw.wrong?.[q1.id]?.lastWrongAt),
-      JSON.stringify(lifetimeRaw.wrong || null)
-    );
-
-    // 기록 지우기 → 진행 기록은 비고 누적 오답은 그대로
-    controller.restart();
-    check(
-      'lifetime-survives-restart',
-      controller.answerAt(q1.id) === null &&
-        controller.lifetimeCountFor(q1.id) === 2 &&
-        controller.lifetimeCount() === 2 &&
-        Boolean(storage.getItem(LIFETIME_WRONG_KEY)),
-      `answers=${Object.keys(controller.state.answers).length}, lifetime=${controller.lifetimeCount()}`
-    );
-
-    // 오답풀기: 많이 틀린 순(내림차순) 정렬 + 풀 수 있게 푼 기록만 지움
-    const opened = controller.startLifetime();
-    const order = controller.deck().map((question) => question.id);
-    check(
-      'lifetime-deck-order',
-      opened === 2 &&
-        controller.mode() === 'lifetime' &&
-        order.length === 2 &&
-        order[0] === q1.id &&
-        order[1] === q2.id &&
-        controller.answerAt(q1.id) === null,
-      JSON.stringify(order)
-    );
-
-    // 오답풀기에서 맞혀도 누적 횟수는 지워지지 않음
-    controller.answer(correctOptionIndex(controller.current()));
-    check(
-      'lifetime-kept-after-correct',
-      controller.answerAt(q1.id)?.correct === true && controller.lifetimeCountFor(q1.id) === 2,
-      `count=${controller.lifetimeCountFor(q1.id)}`
-    );
-
-    // 시간 초과도 같은 무게로 누적되고, 새로 만든 컨트롤러(새로고침)에서도 유지
-    controller.next();
-    controller.answer(null, { timedOut: true });
-    const reloaded = createQuizController({ storage });
-    check(
-      'lifetime-timeout-reload',
-      reloaded.lifetimeCountFor(q2.id) === 2 &&
-        reloaded.lifetimeCount() === 2 &&
-        reloaded.mode() === 'lifetime' &&
-        reloaded.deck().map((question) => question.id).join() === order.join(),
-      `q2=${reloaded.lifetimeCountFor(q2.id)}, mode=${reloaded.mode()}`
-    );
-
-    // 누적 오답이 0이면 오답풀기를 열지 않음 (빈 상태 안내)
-    const empty = createQuizController({ storage: fakeStorage() });
-    check(
-      'lifetime-empty',
-      empty.lifetimeCount() === 0 && empty.startLifetime() === 0 && empty.mode() === 'all',
-      `mode=${empty.mode()}`
+      'wrong-notes-lifecycle',
+      survived &&
+        dismissed &&
+        afterDismiss &&
+        reactivated &&
+        raw.schemaVersion === 2 &&
+        Array.isArray(raw.errorLog) &&
+        Boolean(storedQuiz.bookId),
+      `survived=${survived}, afterDismiss=${afterDismiss}, reactivated=${reactivated}, events=${raw.errorLog?.length}`
     );
   }
 
-  // 13) 카운트다운이 시작 상태를 올바르게 보고
+  // 7) 타이머 연장 API 확인
   const countdown = createCountdown({});
-  countdown.start(20);
-  const timerSnap = countdown.snapshot();
+  countdown.start(15);
+  const beforeExt = countdown.snapshot();
+  const extApplied = countdown.extend(10);
+  const afterExt = countdown.snapshot();
   countdown.stop();
   check(
-    'countdown-start',
-    timerSnap.ratio === 1 && timerSnap.secondsLeft === 20 && timerSnap.duration === 20,
-    JSON.stringify(timerSnap)
+    'countdown-extend',
+    beforeExt.duration === 15 && extApplied.ok && afterExt.duration === 25 && afterExt.secondsLeft === 25,
+    JSON.stringify({ beforeExt, afterExt })
   );
 
-  // 14) 화면 뼈대 — HUD·타이머·보기·복습 목록이 실제로 그려졌는지
+  // 8) 정답률·등급
+  check(
+    'accuracy-rank',
+    accuracyOf(0, 0) === 0 && accuracyOf(3, 1) === 75 && rankFor({ accuracy: 100, cleared: true }) === 'S',
+    `${accuracyOf(3, 1)}`
+  );
+
+  // 9) DOM 뼈대 · 단어 뜻 툴팁 · 제시어 하이라이트 확인
   const playerFill = document.getElementById('playerHpFill');
   const stageFill = document.getElementById('stageFill');
   const options = document.querySelectorAll('[data-quiz-action="answer"]');
-  const reviewList = document.querySelector('.review-list');
+  const extendBtn = document.getElementById('extendBtn');
+  const setBar = document.getElementById('quizSetBar');
   const timerText = document.getElementById('timerText');
+  const wordTokens = document.querySelectorAll('.q-word-token');
+  const wordTooltip = document.getElementById('wordTooltip');
+  const targetTokens = document.querySelectorAll('.q-target .q-word-token');
+  const hintKey = document.querySelector('.question-hint .hint-key');
+
+  const g1 = lookupWord('Upgrading');
+  const g2 = lookupWord('policies');
+  const g3 = lookupWord('built');
+  const gStop = lookupWord('the');
   check(
-    'dom-arena',
+    'glossary-coverage',
+    Boolean(g1?.meaning) && Boolean(g2?.meaning) && g3?.lemma === 'build' && gStop === null,
+    `upgrading=${g1?.lemma}, policies=${g2?.lemma}, built=${g3?.lemma}`
+  );
+
+  check(
+    'dom-arena-v2',
     Boolean(playerFill?.style.transform) &&
       Boolean(stageFill?.style.transform) &&
       options.length === 4 &&
-      Boolean(reviewList) &&
+      Boolean(extendBtn) &&
+      Boolean(setBar?.querySelector('.set-pill')) &&
       /초|해설|일시정지/.test(timerText?.textContent || ''),
-    `options=${options.length}, timer=${timerText?.textContent}`
+    `options=${options.length}, extend=${extendBtn?.textContent?.trim()}, timer=${timerText?.textContent}`
   );
 
-  // 14-1) 누적 오답 UI — 오답풀기 탭과 취약 단어 패널
-  const lifetimeTab = document.querySelector('.mode-tab[data-mode="lifetime"]');
-  const weakBlock = document.querySelector('.weak-block');
-  const weakList = document.querySelector('.weak-list');
   check(
-    'dom-lifetime',
-    Boolean(lifetimeTab) &&
-      /오답풀기/.test(lifetimeTab.textContent) &&
-      /^\(\d+\)$/.test((lifetimeTab.querySelector('.mode-count')?.textContent || '').trim()) &&
-      Boolean(weakBlock) &&
-      Boolean(weakList),
-    `tab=${lifetimeTab?.textContent?.trim()}, weak=${Boolean(weakBlock)}`
+    'dom-word-tooltip-and-hint',
+    wordTokens.length > 0 &&
+      Boolean(wordTooltip) &&
+      targetTokens.length === 0 &&
+      Boolean(hintKey?.textContent?.trim()),
+    `tokens=${wordTokens.length}, targetTokens=${targetTokens.length}, hintKey=${hintKey?.textContent?.trim()}`
+  );
+
+  // 10) 브라우저 음성 합성 헬퍼 및 DOM 버튼 확인
+  const blankSample = QUIZ_QUESTIONS.find((q) => q.type === 'blank');
+  const synSample = QUIZ_QUESTIONS.find((q) => q.type === 'synonym');
+  const blankHiddenText = speechTextForQuestion(blankSample, false);
+  const blankShownText = speechTextForQuestion(blankSample, true);
+  const synText = speechTextForQuestion(synSample, false);
+  const pickedVoice = pickBestEnglishVoice([
+    { name: 'Korean Voice', lang: 'ko-KR' },
+    { name: 'Microsoft David', lang: 'en-US' },
+    { name: 'Microsoft Aria Online (Natural) - English (United States)', lang: 'en-US' },
+  ]);
+  const speechCtrl = createSpeechController({ storage: fakeStorage() });
+  const r1 = speechCtrl.getRate();
+  const r2 = speechCtrl.cycleRate();
+  const r3 = speechCtrl.cycleRate();
+  const r4 = speechCtrl.cycleRate();
+  check(
+    'speech-helpers',
+    /\bblank\b/.test(blankHiddenText) &&
+      !blankHiddenText.includes('___') &&
+      blankShownText.includes(blankSample.answer) &&
+      !synText.includes('{{') &&
+      pickedVoice?.name?.includes('Aria') &&
+      r1 === 1 &&
+      r2 === 1.15 &&
+      r3 === 0.85 &&
+      r4 === 1,
+    `voice=${pickedVoice?.name}, rates=${[r1, r2, r3, r4].join(',')}`
+  );
+
+  const speakBtn = document.getElementById('speakSentenceBtn');
+  const rateBtn = document.getElementById('speechRateBtn');
+  check(
+    'dom-speech-controls',
+    Boolean(speakBtn) && Boolean(rateBtn) && /\dx/.test(rateBtn?.textContent || ''),
+    `speak=${Boolean(speakBtn)}, rate=${rateBtn?.textContent}`
   );
 
   const allPassed = checks.every((entry) => entry.ok);

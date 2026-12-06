@@ -1,12 +1,8 @@
-// 배틀 스터디 규칙 — 혼자 하는 학습 챌린지의 집중력·콤보·스코어 계산.
-//
-// 대결 상대는 없습니다. 플레이어의 집중력(HP)과 스테이지 진행, 콤보, 개인 최고 기록만
-// 다룹니다. 학습 기록(`yunha_english_quiz_v2`)은 quizStore가 그대로 맡고, 이 파일은
-// 점수 규칙과 최고 기록(`yunha_english_quiz_battle_v1`), 진행 중인 판만 저장합니다.
+// 배틀 스터디 규칙 v2 — 혼자 하는 학습 챌린지의 집중력·콤보·스코어·난이도 타이머·시간 연장 계산.
 
-export const BATTLE_RECORDS_KEY = 'yunha_english_quiz_battle_v1';
-/** 진행 중인 한 판의 집중력·점수 — 새로고침해도 이어서 도전할 수 있게 저장합니다. */
-export const BATTLE_RUN_KEY = 'yunha_english_quiz_battle_run_v1';
+export const BATTLE_RECORDS_KEY = 'yunha_english_quiz_battle_v2';
+/** 진행 중인 한 판의 집중력·점수·남은 시간 연장 횟수 — 새로고침해도 이어서 도전할 수 있게 저장합니다. */
+export const BATTLE_RUN_KEY = 'yunha_english_quiz_battle_run_v2';
 
 export const BATTLE_RULES = Object.freeze({
   playerMaxHp: 100,
@@ -18,15 +14,19 @@ export const BATTLE_RULES = Object.freeze({
   /** 콤보 1칸마다 곱해지는 배율 (콤보 1 = ×1.0). */
   comboStep: 0.2,
   maxComboMultiplier: 3,
-  /** 문제 유형별 제한 시간(초). */
-  timeLimits: Object.freeze({ blank: 20, synonym: 18, antonym: 15 }),
-  fallbackTimeLimit: 20,
+  /** 난이도(하/중/상)별 제한 시간(초). */
+  timeLimitsByDifficulty: Object.freeze({ easy: 30, medium: 35, hard: 40 }),
+  fallbackTimeLimit: 35,
   warningSeconds: 5,
+  /** 시간 연장: 세트당 최대 3회, 문항당 최대 1회, 1회당 +10초. */
+  extensionSeconds: 10,
+  maxExtensionsPerSet: 3,
+  maxExtensionsPerQuestion: 1,
 });
 
-/** 유형별 제한 시간. 알 수 없는 유형은 20초. */
+/** 난이도(하=30초 / 중=35초 / 상=40초) 기준 제한 시간. */
 export function timeLimitFor(question) {
-  return BATTLE_RULES.timeLimits[question?.type] ?? BATTLE_RULES.fallbackTimeLimit;
+  return BATTLE_RULES.timeLimitsByDifficulty[question?.difficulty] ?? BATTLE_RULES.fallbackTimeLimit;
 }
 
 export function comboMultiplier(combo) {
@@ -58,7 +58,7 @@ function positiveInt(value, fallback) {
   return Number.isFinite(number) && number > 0 ? number : fallback;
 }
 
-/** 새 챌린지 상태. 집중력은 가득, 점수·콤보는 0에서 시작합니다. */
+/** 새 챌린지 상태. 집중력은 가득, 점수·콤보는 0, 시간 연장은 세트당 3회에서 시작합니다. */
 export function createBattleState(total) {
   return {
     total: positiveInt(total, 1),
@@ -69,25 +69,45 @@ export function createBattleState(total) {
     maxCombo: 0,
     hits: 0,
     misses: 0,
+    extensionsLeft: BATTLE_RULES.maxExtensionsPerSet,
+    extensionsUsed: 0,
     defeated: false,
+  };
+}
+
+/** 세트당 시간 연장(+10초)을 1회 소모합니다. 남은 횟수가 없으면 실패를 돌려줍니다. */
+export function useExtension(state) {
+  if (!state || state.extensionsLeft <= 0 || state.defeated) {
+    return { state, ok: false };
+  }
+  return {
+    state: {
+      ...state,
+      extensionsLeft: state.extensionsLeft - 1,
+      extensionsUsed: (state.extensionsUsed || 0) + 1,
+    },
+    ok: true,
   };
 }
 
 /**
  * 한 문제의 결과를 상태에 반영합니다. 상태는 새 객체로 돌려주고(불변),
- * 화면 연출에 필요한 값은 event로 따로 돌려줍니다.
+ * 시간 연장을 사용한 문항은 공정성을 위해 스피드 보너스를 제외(0점)합니다.
  *
  * @param {object} state createBattleState가 만든 상태
- * @param {{correct: boolean, timeRatio?: number, timedOut?: boolean}} outcome
+ * @param {{correct: boolean, timeRatio?: number, timedOut?: boolean, extended?: boolean}} outcome
  */
 export function applyOutcome(state, outcome) {
   const correct = Boolean(outcome?.correct);
-  const timeRatio = clampRatio(outcome?.timeRatio);
+  const extended = Boolean(outcome?.extended);
+  const rawRatio = clampRatio(outcome?.timeRatio);
+  const effectiveRatio = extended ? 0 : rawRatio;
 
   if (correct) {
     const combo = state.combo + 1;
     const multiplier = comboMultiplier(combo);
-    const gained = Math.round((BATTLE_RULES.baseScore + BATTLE_RULES.speedBonus * timeRatio) * multiplier);
+    const speedBonus = Math.round(BATTLE_RULES.speedBonus * effectiveRatio * multiplier);
+    const gained = Math.round((BATTLE_RULES.baseScore + BATTLE_RULES.speedBonus * effectiveRatio) * multiplier);
 
     return {
       state: {
@@ -103,8 +123,9 @@ export function applyOutcome(state, outcome) {
         gained,
         multiplier,
         combo,
-        timeRatio,
-        speedBonus: Math.round(BATTLE_RULES.speedBonus * timeRatio * multiplier),
+        timeRatio: rawRatio,
+        speedBonus,
+        extended,
         defeated: false,
       },
     };
@@ -126,7 +147,8 @@ export function applyOutcome(state, outcome) {
       correct: false,
       hpLoss: BATTLE_RULES.playerHitDamage,
       combo: 0,
-      timeRatio,
+      timeRatio: rawRatio,
+      extended,
       defeated,
     },
   };
@@ -210,6 +232,14 @@ function sanitizeRun(raw, base) {
     return Number.isFinite(parsed) ? parsed : fallback;
   };
   const hp = Math.min(Math.max(Math.round(number(raw.hp, base.hp)), 0), base.maxHp);
+  const extensionsLeft = Math.min(
+    Math.max(Math.round(number(raw.extensionsLeft, base.extensionsLeft)), 0),
+    BATTLE_RULES.maxExtensionsPerSet
+  );
+  const extensionsUsed = Math.min(
+    Math.max(Math.round(number(raw.extensionsUsed, BATTLE_RULES.maxExtensionsPerSet - extensionsLeft)), 0),
+    BATTLE_RULES.maxExtensionsPerSet
+  );
   return {
     ...base,
     hp,
@@ -218,6 +248,8 @@ function sanitizeRun(raw, base) {
     maxCombo: Math.max(0, Math.round(number(raw.maxCombo))),
     hits: Math.max(0, Math.round(number(raw.hits))),
     misses: Math.max(0, Math.round(number(raw.misses))),
+    extensionsLeft,
+    extensionsUsed,
     defeated: hp === 0,
   };
 }
@@ -251,8 +283,6 @@ export function clearBattleRun(storage) {
 
 /**
  * 한 판의 챌린지를 진행하는 세션. 상태 변경과 최고 기록 저장을 함께 처리합니다.
- * 화면은 snapshot()만 읽고, 결과는 answer()가 돌려주는 event로 연출합니다.
- * run을 넘기면 같은 덱의 이전 판(새로고침 전)에서 집중력·점수를 이어받습니다.
  */
 export function createBattleSession({ total, records = emptyRecords(), run = null, onChange } = {}) {
   const fresh = createBattleState(total);
@@ -274,8 +304,16 @@ export function createBattleSession({ total, records = emptyRecords(), run = nul
       return state;
     },
 
-    answer({ correct, timeRatio = 0, timedOut = false }) {
-      const { state: next, event } = applyOutcome(state, { correct, timeRatio, timedOut });
+    extend() {
+      const { state: next, ok } = useExtension(state);
+      if (!ok) return false;
+      state = next;
+      notify();
+      return true;
+    },
+
+    answer({ correct, timeRatio = 0, timedOut = false, extended = false }) {
+      const { state: next, event } = applyOutcome(state, { correct, timeRatio, timedOut, extended });
       state = next;
 
       // 콤보·점수 최고 기록은 판이 끝나기 전에도 바로 남깁니다.
