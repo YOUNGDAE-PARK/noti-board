@@ -634,6 +634,17 @@
   .quiz-page {
     padding-top: var(--space-sm);
   }
+  /* 좁은 화면에서는 뒤로가기를 아이콘으로, 보조 설명을 줄여 제목이 한 줄에 서게 합니다. */
+  .quiz-back {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .quiz-back-label,
+  .brand-mark,
+  .quiz-toolbar-hint {
+    display: none;
+  }
   .quiz-panel,
   .quiz-side {
     padding: var(--space-md);
