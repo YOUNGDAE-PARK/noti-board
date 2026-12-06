@@ -49,6 +49,9 @@ let timerView = { mode: 'idle', ratio: 1, seconds: 0, duration: 20 };
 // 패배 결과 화면을 이미 열었는지 — 마지막 오답의 해설을 먼저 보여 주고 나서 엽니다.
 let defeatScreen = battle.snapshot().hp === 0;
 
+// 누적 오답이 하나도 없는데 `오답풀기`를 눌렀을 때 보여 주는 안내 화면.
+let lifetimeNotice = false;
+
 /* ───────────────────────── 타이머 ───────────────────────── */
 
 function paintTimer() {
@@ -71,6 +74,8 @@ function paintTimer() {
     text.textContent = '해설 중';
   } else if (timerView.mode === 'paused') {
     text.textContent = `일시정지 · ${timerView.seconds}초`;
+  } else if (timerView.mode === 'notice') {
+    text.textContent = '대기 중';
   } else {
     text.textContent = `${timerView.seconds}초 / ${duration}초`;
   }
@@ -135,6 +140,7 @@ function refresh({ event = null, restartTimer = false, focusSelector = null, scr
     newBest: snapshot.score > 0 && snapshot.score > baselineBest,
     previousBest: baselineBest,
     defeat: defeatScreen,
+    lifetimeEmpty: lifetimeNotice,
   });
 
   if (showingResult) hideToast();
@@ -295,6 +301,27 @@ function updateTranslationBlock(questionId) {
   toggle.textContent = open ? '해석 숨기기' : '해석 보기';
 }
 
+function openLifetimeNotice() {
+  lifetimeNotice = true;
+  timer.stop();
+  timerView = { ...timerView, mode: 'notice' };
+  refresh();
+}
+
+/** 누적 오답이 많은 문제부터 새 배틀을 시작합니다. */
+function startLifetimeBattle() {
+  const count = controller.startLifetime();
+  if (!count) {
+    openLifetimeNotice();
+    return;
+  }
+  lifetimeNotice = false;
+  resetTranslations();
+  startNewBattle();
+  refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+  scrollToPanelTop();
+}
+
 function bindQuizPage(page) {
   page.addEventListener('click', (event) => {
     const trigger = event.target.closest('[data-quiz-action]');
@@ -331,7 +358,12 @@ function bindQuizPage(page) {
 
     if (quizAction === 'mode') {
       const { mode } = trigger.dataset;
+      if (mode === 'lifetime') {
+        startLifetimeBattle();
+        return;
+      }
       if (mode === 'review' || !controller.setMode(mode)) return;
+      lifetimeNotice = false;
       resetTranslations();
       startNewBattle();
       refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
@@ -339,10 +371,24 @@ function bindQuizPage(page) {
       return;
     }
 
+    if (quizAction === 'lifetime') {
+      startLifetimeBattle();
+      return;
+    }
+
+    if (quizAction === 'close-lifetime-empty') {
+      lifetimeNotice = false;
+      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      scrollToPanelTop();
+      return;
+    }
+
     if (quizAction === 'restart') {
       const { answered } = controller.stats();
-      const label = controller.mode() === 'review' ? '복습 문제' : '현재 유형';
-      if (answered > 0 && !window.confirm(`${label}의 푼 기록을 지우고 새 배틀을 시작할까요?`)) return;
+      const label =
+        controller.mode() === 'review' ? '복습 문제' : controller.mode() === 'lifetime' ? '오답풀기 문제' : '현재 유형';
+      if (answered > 0 && !window.confirm(`${label}의 푼 기록을 지우고 새 배틀을 시작할까요?\n\n누적 오답 통계는 그대로 유지됩니다.`)) return;
+      lifetimeNotice = false;
       controller.restart();
       resetTranslations();
       startNewBattle();
@@ -354,6 +400,7 @@ function bindQuizPage(page) {
     if (quizAction === 'retry-wrong') {
       const count = controller.retryWrong();
       if (!count) return;
+      lifetimeNotice = false;
       resetTranslations();
       startNewBattle();
       refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
@@ -390,6 +437,8 @@ function bindQuizPage(page) {
   // 키보드: 1~4 또는 A~D로 답 고르기, Enter·→로 다음 문제
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // 누적 오답 안내 화면에서는 문제가 보이지 않으므로 키 입력을 받지 않습니다.
+    if (lifetimeNotice) return;
     const tag = event.target instanceof Element ? event.target.tagName : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 

@@ -16,7 +16,8 @@ import {
   timeLimitFor,
 } from './battle.js';
 import { createQuizController } from './quizStore.js';
-import { QUIZ_STORAGE_KEY } from './data.js';
+import { QUIZ_STORAGE_KEY, correctOptionIndex } from './data.js';
+import { LIFETIME_WRONG_KEY } from './lifetime.js';
 import { createCountdown } from './battleTimer.js';
 
 function fakeStorage(initial = {}) {
@@ -159,17 +160,17 @@ export function runQuizSelftest() {
     `${accuracyOf(3, 1)}, ${rankFor({ accuracy: 100, cleared: true })}`
   );
 
-  // 12) 학습 기록: 시간 초과 저장·중복 채점 방지·복습 목록 (기존 키는 잠시 백업 후 복원)
-  const rawBackup = window.localStorage.getItem(QUIZ_STORAGE_KEY);
-  try {
-    window.localStorage.removeItem(QUIZ_STORAGE_KEY);
-    const testController = createQuizController();
+  // 12) 학습 기록: 시간 초과 저장·중복 채점 방지·복습 목록
+  //     (셀프테스트는 실제 사용자 기록을 건드리지 않도록 가짜 저장소를 씁니다.)
+  const studyStorage = fakeStorage();
+  {
+    const testController = createQuizController({ storage: studyStorage });
     const question = testController.current();
     const first = testController.answer(null, { timedOut: true });
     const second = testController.answer(0);
-    const stored = JSON.parse(window.localStorage.getItem(QUIZ_STORAGE_KEY) || '{}');
+    const stored = JSON.parse(studyStorage.getItem(QUIZ_STORAGE_KEY) || '{}');
 
-    const reloaded = createQuizController();
+    const reloaded = createQuizController({ storage: studyStorage });
     const reloadedRecord = reloaded.answerAt(question.id);
 
     check(
@@ -186,9 +187,89 @@ export function runQuizSelftest() {
       reloadedRecord?.timedOut === true && reloaded.reviewList().some((item) => item.question.id === question.id),
       `review=${reloaded.reviewList().length}`
     );
-  } finally {
-    if (rawBackup === null) window.localStorage.removeItem(QUIZ_STORAGE_KEY);
-    else window.localStorage.setItem(QUIZ_STORAGE_KEY, rawBackup);
+  }
+
+  // 12-1) 누적 오답: 오답마다 +1 · 기록을 지워도 유지(non-erasable) · 오답풀기는 많은 순
+  {
+    const storage = fakeStorage();
+    const controller = createQuizController({ storage });
+    controller.setMode('blank');
+
+    const wrongChoice = (question) => (correctOptionIndex(question) + 1) % 4;
+    const q1 = controller.current();
+    controller.answer(wrongChoice(q1));
+    controller.next();
+    const q2 = controller.current();
+    controller.answer(wrongChoice(q2));
+
+    // "기록 지우고 새 배틀"과 같은 초기화 후 한 번 더 틀리면 q1은 2회
+    controller.restart();
+    controller.answer(wrongChoice(controller.current()));
+
+    const lifetimeRaw = JSON.parse(storage.getItem(LIFETIME_WRONG_KEY) || '{}');
+    check(
+      'lifetime-record',
+      controller.lifetimeCountFor(q1.id) === 2 &&
+        controller.lifetimeCountFor(q2.id) === 1 &&
+        controller.lifetimeCount() === 2 &&
+        lifetimeRaw.wrong?.[q1.id]?.wrongCount === 2 &&
+        Number.isFinite(lifetimeRaw.wrong?.[q1.id]?.lastWrongAt),
+      JSON.stringify(lifetimeRaw.wrong || null)
+    );
+
+    // 기록 지우기 → 진행 기록은 비고 누적 오답은 그대로
+    controller.restart();
+    check(
+      'lifetime-survives-restart',
+      controller.answerAt(q1.id) === null &&
+        controller.lifetimeCountFor(q1.id) === 2 &&
+        controller.lifetimeCount() === 2 &&
+        Boolean(storage.getItem(LIFETIME_WRONG_KEY)),
+      `answers=${Object.keys(controller.state.answers).length}, lifetime=${controller.lifetimeCount()}`
+    );
+
+    // 오답풀기: 많이 틀린 순(내림차순) 정렬 + 풀 수 있게 푼 기록만 지움
+    const opened = controller.startLifetime();
+    const order = controller.deck().map((question) => question.id);
+    check(
+      'lifetime-deck-order',
+      opened === 2 &&
+        controller.mode() === 'lifetime' &&
+        order.length === 2 &&
+        order[0] === q1.id &&
+        order[1] === q2.id &&
+        controller.answerAt(q1.id) === null,
+      JSON.stringify(order)
+    );
+
+    // 오답풀기에서 맞혀도 누적 횟수는 지워지지 않음
+    controller.answer(correctOptionIndex(controller.current()));
+    check(
+      'lifetime-kept-after-correct',
+      controller.answerAt(q1.id)?.correct === true && controller.lifetimeCountFor(q1.id) === 2,
+      `count=${controller.lifetimeCountFor(q1.id)}`
+    );
+
+    // 시간 초과도 같은 무게로 누적되고, 새로 만든 컨트롤러(새로고침)에서도 유지
+    controller.next();
+    controller.answer(null, { timedOut: true });
+    const reloaded = createQuizController({ storage });
+    check(
+      'lifetime-timeout-reload',
+      reloaded.lifetimeCountFor(q2.id) === 2 &&
+        reloaded.lifetimeCount() === 2 &&
+        reloaded.mode() === 'lifetime' &&
+        reloaded.deck().map((question) => question.id).join() === order.join(),
+      `q2=${reloaded.lifetimeCountFor(q2.id)}, mode=${reloaded.mode()}`
+    );
+
+    // 누적 오답이 0이면 오답풀기를 열지 않음 (빈 상태 안내)
+    const empty = createQuizController({ storage: fakeStorage() });
+    check(
+      'lifetime-empty',
+      empty.lifetimeCount() === 0 && empty.startLifetime() === 0 && empty.mode() === 'all',
+      `mode=${empty.mode()}`
+    );
   }
 
   // 13) 카운트다운이 시작 상태를 올바르게 보고
@@ -216,6 +297,20 @@ export function runQuizSelftest() {
       Boolean(reviewList) &&
       /초|해설|일시정지/.test(timerText?.textContent || ''),
     `options=${options.length}, timer=${timerText?.textContent}`
+  );
+
+  // 14-1) 누적 오답 UI — 오답풀기 탭과 취약 단어 패널
+  const lifetimeTab = document.querySelector('.mode-tab[data-mode="lifetime"]');
+  const weakBlock = document.querySelector('.weak-block');
+  const weakList = document.querySelector('.weak-list');
+  check(
+    'dom-lifetime',
+    Boolean(lifetimeTab) &&
+      /오답풀기/.test(lifetimeTab.textContent) &&
+      /^\(\d+\)$/.test((lifetimeTab.querySelector('.mode-count')?.textContent || '').trim()) &&
+      Boolean(weakBlock) &&
+      Boolean(weakList),
+    `tab=${lifetimeTab?.textContent?.trim()}, weak=${Boolean(weakBlock)}`
   );
 
   const allPassed = checks.every((entry) => entry.ok);

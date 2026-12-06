@@ -16,7 +16,15 @@ const STAGES = {
   synonym: 'STAGE 3 · 유의어·유사어',
   antonym: 'STAGE 4 · 반의어',
   review: 'STAGE 0 · 오답 복습',
+  lifetime: 'STAGE 0 · 오답풀기 (누적 많은 순)',
 };
+
+/** 누적 오답 배지 — 0회는 표시하지 않습니다. */
+function wrongBadgeHtml(count, extraClass = '') {
+  const value = Number(count) || 0;
+  if (value <= 0) return '';
+  return `<span class="wrong-badge ${extraClass}" title="기록을 지워도 남는 누적 오답">누적 오답 ${value}회</span>`;
+}
 
 const numberFormat = new Intl.NumberFormat('ko-KR');
 
@@ -90,8 +98,17 @@ function renderModeTabs(controller) {
   if (!tabsEl) return;
 
   const activeMode = controller.mode();
+  const lifetimeCount = controller.lifetimeCount();
   const modes = [
     { id: 'all', label: '전체 혼합', count: QUIZ_QUESTIONS.length },
+    {
+      id: 'lifetime',
+      label: '오답풀기',
+      count: lifetimeCount,
+      text: `(${lifetimeCount})`,
+      tone: 'is-wrongbook',
+      title: '누적 오답이 많은 문제부터 다시 풀기 · 누적 기록은 지워지지 않습니다',
+    },
     ...QUIZ_TYPES.map((type) => ({
       id: type.id,
       label: type.label,
@@ -108,12 +125,15 @@ function renderModeTabs(controller) {
       return `
         <button
           type="button"
-          class="mode-tab ${isActive ? 'is-active' : ''}"
+          class="mode-tab ${mode.tone || ''} ${isActive ? 'is-active' : ''}"
           aria-pressed="${isActive}"
           data-quiz-action="mode"
           data-mode="${mode.id}"
+          ${mode.title ? `title="${escapeHtml(mode.title)}"` : ''}
           ${mode.disabled ? 'disabled' : ''}
-        >${escapeHtml(mode.label)}<span class="mode-count">${mode.count}</span></button>
+        >${escapeHtml(mode.label)}<span class="mode-count">${escapeHtml(
+          mode.text ?? String(mode.count)
+        )}</span></button>
       `;
     })
     .join('');
@@ -201,7 +221,7 @@ function glossListHtml(question) {
   return `<ul class="gloss-list">${items}</ul>`;
 }
 
-function feedbackHead(question, record, event) {
+function feedbackHead(question, record, event, wrongCount = 0) {
   if (record?.timedOut) {
     return {
       verdict: 'TIME UP!',
@@ -224,14 +244,14 @@ function feedbackHead(question, record, event) {
   return {
     verdict: 'MISS',
     tone: 'wrong',
-    note: `집중력 −${BATTLE_RULES.playerHitDamage}`,
+    note: `집중력 −${BATTLE_RULES.playerHitDamage}${wrongCount > 0 ? ` · 누적 오답 ${wrongCount}회` : ''}`,
     detail: picked ? `고른 답 ‘${escapeHtml(picked.text)}’ · 정답은 ‘${escapeHtml(question.answer)}’` : `정답은 ‘${escapeHtml(question.answer)}’`,
   };
 }
 
-function feedbackHtml(question, record, event) {
+function feedbackHtml(question, record, event, wrongCount = 0) {
   if (!record) return '<div class="feedback-panel hidden" aria-live="polite"></div>';
-  const head = feedbackHead(question, record, event);
+  const head = feedbackHead(question, record, event, wrongCount);
 
   return `
     <div class="feedback-panel ${head.tone}" aria-live="polite">
@@ -272,6 +292,7 @@ function renderQuestion(controller, event, { defeat = false } = {}) {
 
   const question = controller.current();
   const record = controller.answerAt(question.id);
+  const wrongCount = controller.lifetimeCountFor(question.id);
   const { total } = controller.stats();
   const { index } = controller.state;
   const isLast = index >= total - 1;
@@ -283,6 +304,7 @@ function renderQuestion(controller, event, { defeat = false } = {}) {
         <span class="round-pill">ROUND <b>${index + 1}</b><span> / ${total}</span></span>
         <span class="round-type type-${question.type}">${escapeHtml(question.typeLabel)}</span>
         <span class="round-day">${escapeHtml(question.day)}</span>
+        ${wrongBadgeHtml(wrongCount)}
       </div>
       ${timerHtml(question)}
     </div>
@@ -296,7 +318,7 @@ function renderQuestion(controller, event, { defeat = false } = {}) {
     <div class="skill-grid" role="group" aria-label="보기 선택">
       ${optionsHtml(question, record)}
     </div>
-    ${feedbackHtml(question, record, event)}
+    ${feedbackHtml(question, record, event, wrongCount)}
     <div class="arena-actions">
       <span class="action-hint">${record ? '해설을 읽고 다음 문제로' : '제한 시간 안에 정답을 고르세요'}</span>
       <button type="button" class="arena-btn btn-attack" data-quiz-action="next" ${record ? '' : 'disabled'}>
@@ -331,6 +353,7 @@ function renderResult(controller, battle, meta) {
   const cleared = allDone;
   const rank = rankFor({ accuracy, cleared });
   const reviewCount = controller.reviewList().length;
+  const lifetimeCount = controller.lifetimeCount();
   const isReviewMode = controller.mode() === 'review';
   const remaining = total - answered;
 
@@ -368,6 +391,9 @@ function renderResult(controller, battle, meta) {
         <button type="button" class="arena-btn btn-ghost" data-quiz-action="retry-wrong" ${reviewCount ? '' : 'disabled'}>
           틀린 문제만 다시 풀기${reviewCount ? ` (${reviewCount})` : ''}
         </button>
+        <button type="button" class="arena-btn btn-ghost" data-quiz-action="lifetime" ${lifetimeCount ? '' : 'disabled'}>
+          누적 오답풀기${lifetimeCount ? ` (${lifetimeCount})` : ''}
+        </button>
         <button type="button" class="arena-btn btn-quiet" data-quiz-action="restart">기록 지우고 새 배틀</button>
       </div>
     </div>
@@ -376,7 +402,7 @@ function renderResult(controller, battle, meta) {
 
 /* ───────────────────────── 사이드 ───────────────────────── */
 
-function reviewItemHtml({ question, record, correctIndex }) {
+function reviewItemHtml({ question, record, correctIndex }, wrongCount = 0) {
   const picked = record.timedOut ? null : shuffleOptions(question)[record.choiceIndex];
   const answerOption = shuffleOptions(question)[correctIndex];
   return `
@@ -388,9 +414,36 @@ function reviewItemHtml({ question, record, correctIndex }) {
           내 답 <s>${escapeHtml(record.timedOut ? '시간 초과' : picked ? picked.text : '-')}</s>
           <span class="review-answer">→ ${escapeHtml(answerOption ? answerOption.text : '-')}</span>
         </span>
+        ${wrongBadgeHtml(wrongCount, 'is-inline')}
       </div>
     </li>
   `;
+}
+
+function weakListHtml(words) {
+  if (!words.length) {
+    return '<li class="weak-empty">아직 누적 오답이 없습니다.<br />틀린 문제·시간 초과가 여기에 영구로 쌓입니다.</li>';
+  }
+
+  return words
+    .slice(0, 6)
+    .map((word) => {
+      const types = [
+        word.types.blank ? `빈칸 ${word.types.blank}` : '',
+        word.types.synonym ? `유의어 ${word.types.synonym}` : '',
+        word.types.antonym ? `반의어 ${word.types.antonym}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return `
+        <li class="weak-item">
+          <span class="weak-word">${escapeHtml(word.word)}</span>
+          <span class="weak-meta">${escapeHtml(types || word.meaning)}</span>
+          ${wrongBadgeHtml(word.wrongCount)}
+        </li>
+      `;
+    })
+    .join('');
 }
 
 function renderSide(controller, battle) {
@@ -400,10 +453,19 @@ function renderSide(controller, battle) {
   const { total, answered, correct } = controller.summary();
   const accuracy = accuracyOf(correct, answered - correct);
   const review = controller.reviewList();
-  const clearLabel = controller.mode() === 'review' ? '복습 기록 지우기' : '현재 유형 기록 지우기';
+  const lifetimeCount = controller.lifetimeCount();
+  const weakWords = controller.weakWords();
+  const clearLabel =
+    controller.mode() === 'review'
+      ? '복습 기록 지우기'
+      : controller.mode() === 'lifetime'
+        ? '이번 판 기록 지우기'
+        : '현재 유형 기록 지우기';
 
   const reviewItems = review.length
-    ? review.map(reviewItemHtml).join('')
+    ? review
+        .map((item) => reviewItemHtml(item, controller.lifetimeCountFor(item.question.id)))
+        .join('')
     : '<li class="review-empty">아직 틀린 문제가 없습니다.<br />틀린 문제는 여기에 모아 둡니다.</li>';
 
   sideEl.innerHTML = `
@@ -419,7 +481,18 @@ function renderSide(controller, battle) {
     <p class="side-progress"><span>진행</span><b>${answered} / ${total}</b></p>
     <p class="side-record">최고 기록 <b>${formatNumber(battle.records?.bestScore || 0)}</b><span>·</span>최대 콤보 <b>${battle.records?.maxCombo || 0}</b></p>
     <ul class="review-list">${reviewItems}</ul>
+    <section class="weak-block" aria-label="누적 오답 취약 단어">
+      <div class="weak-head">
+        <h3>누적 오답 · 취약 단어</h3>
+        <span class="weak-total">문항 ${lifetimeCount}개</span>
+      </div>
+      <ul class="weak-list">${weakListHtml(weakWords)}</ul>
+      <p class="weak-note">누적 오답은 ‘기록 지우기’로도 사라지지 않습니다.</p>
+    </section>
     <div class="side-actions">
+      <button type="button" class="arena-btn btn-ghost arena-btn-sm" data-quiz-action="lifetime" title="누적 오답이 많은 문제부터 풀기">
+        오답풀기 (${lifetimeCount})
+      </button>
       <button type="button" class="arena-btn btn-ghost arena-btn-sm" data-quiz-action="retry-wrong" ${review.length ? '' : 'disabled'}>
         틀린 문제만 다시 풀기${review.length ? ` (${review.length})` : ''}
       </button>
@@ -428,7 +501,29 @@ function renderSide(controller, battle) {
   `;
 }
 
-/* ───────────────────────── 공개 API ───────────────────────── */
+/* ───────────────────────── 누적 오답 없음 안내 ───────────────────────── */
+
+function renderLifetimeEmpty(controller) {
+  const container = document.getElementById('quizMain');
+  if (!container) return;
+
+  container.innerHTML = `
+    <div class="empty-notice">
+      <p class="empty-kicker">WRONG NOTE</p>
+      <h2 class="empty-title">아직 누적된 오답이 없어요</h2>
+      <p class="empty-body">
+        문제를 틀리거나 시간이 초과되면 그 횟수가 이 브라우저에 영구로 쌓입니다.<br />
+        한 번 쌓인 누적 오답은 ‘기록 지우고 새 배틀’로도 지워지지 않아요.
+      </p>
+      <div class="empty-actions">
+        <button type="button" class="arena-btn btn-attack" data-quiz-action="close-lifetime-empty">일반 모드로 돌아가기</button>
+      </div>
+      <p class="empty-note">현재 모드: ${escapeHtml(STAGES[controller.mode()] || STAGES.all)}</p>
+    </div>
+  `;
+}
+
+/* ───────────────────────── 공개 API ──────────────────────── */
 
 export function renderQuiz(controller, battle, context = {}) {
   renderModeTabs(controller);
@@ -436,7 +531,9 @@ export function renderQuiz(controller, battle, context = {}) {
   renderStageHead(controller, battle);
   renderHud(battle, progress);
 
-  if (controller.isFinished() || context.defeat) {
+  if (context.lifetimeEmpty) {
+    renderLifetimeEmpty(controller);
+  } else if (controller.isFinished() || context.defeat) {
     renderResult(controller, battle, context);
   } else {
     renderQuestion(controller, context.event, { defeat: battle.hp === 0 });

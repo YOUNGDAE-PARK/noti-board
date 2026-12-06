@@ -14,6 +14,8 @@
 - **가족 캘린더 & 일정**: 월간 달력 탐색 및 날짜별 일정 추가·수정·삭제
 - **영어 단어 퀴즈 (별도 페이지)**: 공유 보드에서는 `영어 단어 퀴즈` 링크만 두고, `quiz.html`에서 워드마스터 수능 2000 대표 단어 10개를 **문장 빈칸 / 유의어·유사어 / 반의어** 3가지 유형(4지선다)으로 풉니다. 전체 혼합·유형별 필터, 즉시 채점과 해설(뜻·예문 해석·보기별 뜻풀이·유의어/반의어), 진행률, 다시 풀기, 복습 목록을 지원하고 진행 기록은 공유 보드와 분리된 `localStorage` 키(`yunha_english_quiz_v2`)에만 저장합니다.
 - **배틀 스터디(솔로 챌린지) 모드**: 같은 퀴즈를 다크 아레나 HUD에서 혼자 도전합니다. 문제당 15~20초 카운트다운(마지막 5초 경고), 정답 시 스코어·콤보 배율·스피드 보너스와 진행 바 타격 연출, 오답·시간 초과 시 집중력 20 감소와 화면 흔들림, 집중력이 0이면 GAME OVER 뒤 집중력 회복으로 이어서 도전, 모든 문항을 끝내면 STAGE CLEAR/PERFECT CLEAR 결과를 보여 줍니다. 최고 점수·최대 콤보는 `yunha_english_quiz_battle_v1`, 진행 중인 판(집중력·점수)은 `yunha_english_quiz_battle_run_v1`에 저장되어 새로고침해도 이어집니다. `quiz.html?selftest=1`로 챌린지 규칙·저장·화면 자기 점검을 실행합니다.
+- **누적 오답 · 오답풀기**: 오답과 시간 초과를 문항별로 `yunha_english_quiz_lifetime_wrong_v1`에 영구 누적합니다. 상단 **오답풀기 (N)** 탭은 누적 오답이 많은 문제부터(내림차순) 새 덱을 만들어 솔로 배틀로 풀게 하고, 문제 카드·복습 목록·취약 단어 패널에 `누적 오답 3회` 배지를 보여 줍니다. 누적 오답은 “기록 지우고 새 배틀”이나 오답풀기에서 정답을 맞혀도 지워지지 않습니다(삭제 API 자체를 두지 않음). 누적 오답이 0이면 안내 화면과 함께 일반 모드로 돌아가는 버튼을 제공합니다.
+- **문제 생성 기준 문서**: 새 단어·문항을 이어서 만들 때의 출제 기준과 확장 절차는 [docs/QUIZ_GENERATION_GUIDE.md](docs/QUIZ_GENERATION_GUIDE.md)에 정리했습니다.
 - **통합 검색 및 PIN 잠금**: D-Day·문서·북마크·일정·메모 실시간 검색 및 가족 비밀번호(PIN) 잠금 지원
 - **Google Sheets 동기화**: `localStorage` 저장 및 Google Apps Script 웹 앱 URL을 통한 실시간 동기화
 
@@ -54,12 +56,14 @@
 │       ├── data.js               # 단어 10개 × 3유형(빈칸/유의어/반의어) 문제·해설 데이터
 │       ├── battle.js             # 집중력·콤보·스코어 규칙, 최고 기록·진행 판 저장
 │       ├── battleTimer.js        # 문제당 카운트다운(일시정지·재개·만료)
-│       ├── quizStore.js          # 문항별 정답/시간 초과 기록·복습 목록
+│       ├── quizStore.js          # 문항별 정답/시간 초과 기록·복습 목록·모드
+│       ├── lifetime.js           # 지워지지 않는 누적 오답(문항별 횟수)·취약 단어 집계
 │       ├── quizView.js           # 아레나 HUD·문제 카드·해설·결과 화면 렌더링
 │       ├── selftest.js           # `?selftest=1` 규칙·저장·화면 자기 점검
 │       └── main.js               # 이벤트·타이머·타격 연출 연결
 ├── docs/
-│   └── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서
+│   ├── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서
+│   └── QUIZ_GENERATION_GUIDE.md  # 단어 퀴즈 문제 생성 기준·확장 절차
 ├── .cfignore                     # Cloudflare Pages 배포 제외 목록
 └── .github/workflows/deploy.yml  # main 브랜치 push 시 Cloudflare Pages 자동 배포
 ```
