@@ -12,6 +12,7 @@
 - **공유 문서 허브**: 카테고리별(`디미고/입시`, `가족/생활`, `기타`) 필터링 및 로컬 Markdown/외부 문서 미리보기 모달
 - **링크 북마크 보드**: 자주 방문하는 사이트 및 참고 링크 관리
 - **가족 캘린더 & 일정**: 월간 달력 탐색 및 날짜별 일정 추가·수정·삭제
+- **영어 단어 퀴즈**: 워드마스터 수능 2000의 Day 01~50 대표 단어 10개 4지선다 퀴즈(진행률·정답/오답 피드백·단어 목록·다시 풀기, 브라우저에 진행 기록 저장)
 - **통합 검색 및 PIN 잠금**: D-Day·문서·북마크·일정·메모 실시간 검색 및 가족 비밀번호(PIN) 잠금 지원
 - **Google Sheets 동기화**: `localStorage` 저장 및 Google Apps Script 웹 앱 URL을 통한 실시간 동기화
 
@@ -34,17 +35,22 @@
 │   │   ├── renderers.js
 │   │   ├── modals.js
 │   │   └── main.js
-│   └── campus3d/                 # 3D 캠퍼스 씬·건물·실내·캐릭터·게이미피케이션 모듈
-│       ├── data/
-│       ├── scene/
-│       ├── world/
-│       ├── interiors/
-│       ├── student/
-│       ├── gameplay/
-│       ├── gamification/
-│       ├── controls/
-│       ├── ui/
-│       ├── selftest.js
+│   ├── campus3d/                 # 3D 캠퍼스 씬·건물·실내·캐릭터·게이미피케이션 모듈
+│   │   ├── data/
+│   │   ├── scene/
+│   │   ├── world/
+│   │   ├── interiors/
+│   │   ├── student/
+│   │   ├── gameplay/
+│   │   ├── gamification/
+│   │   ├── controls/
+│   │   ├── ui/
+│   │   ├── selftest.js
+│   │   └── main.js
+│   └── quiz/                     # 영어 단어 퀴즈 데이터·진행 상태·렌더링 모듈
+│       ├── words.js
+│       ├── quizStore.js
+│       ├── quizView.js
 │       └── main.js
 ├── docs/
 │   └── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서

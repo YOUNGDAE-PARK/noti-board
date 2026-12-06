@@ -185,6 +185,30 @@
         </section>
       </div>
     </div>
+
+    <!-- 영어 단어 퀴즈 -->
+    <section class="card quiz-section" id="quizSection" aria-labelledby="quizSectionTitle">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="quizSectionTitle">영어 단어 퀴즈</h2>
+          <p class="section-desc">워드마스터 수능 2000 · Day 01~50 대표 단어 10개 4지선다</p>
+        </div>
+        <div class="quiz-header-actions">
+          <span id="quizProgressSummary" class="quiz-summary">0 / 10 정답</span>
+          <button type="button" class="btn btn-sm btn-outline" data-quiz-action="restart" data-confirm="true">다시 풀기</button>
+        </div>
+      </div>
+      <div class="quiz-layout">
+        <div class="quiz-main" id="quizMain"></div>
+        <aside class="quiz-side" aria-labelledby="quizWordListTitle">
+          <h3 class="quiz-side-title" id="quizWordListTitle">
+            오늘의 단어
+            <span class="quiz-side-hint">푼 단어부터 뜻이 열려요</span>
+          </h3>
+          <ol class="quiz-word-list" id="quizWordList"></ol>
+        </aside>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -265,5 +289,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script type="module" src="src/board/main.js"></script>
+  <script type="module" src="src/quiz/main.js"></script>
 </body>
 </html>
