@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>영어 단어 배틀 · 윤하네 공유 보드</title>
-  <meta name="description" content="워드마스터 수능 2000 대표 단어로 즐기는 배틀 스터디 — 문장 빈칸, 유의어·유사어, 반의어를 15~20초 안에 풀고 콤보로 보스를 쓰러뜨리세요." />
+  <meta name="description" content="워드마스터 수능 2000 대표 단어로 즐기는 솔로 챌린지 — 문장 빈칸, 유의어·유사어, 반의어를 15~20초 안에 풀며 집중력·콤보·스피드 보너스로 개인 최고 점수에 도전하세요." />
   <meta name="theme-color" content="#04060f" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -43,54 +43,42 @@
   </header>
 
   <main class="arena-main" id="quizPage">
-    <!-- 배틀 HUD -->
-    <section class="arena-hud" aria-label="배틀 상태">
-      <article class="fighter fighter-player" id="playerCard">
-        <span class="fighter-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 0-4 4v3a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4z"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>
+    <!-- 학습 HUD: 혼자 하는 챌린지 -->
+    <section class="arena-hud" aria-label="학습 상태">
+      <div class="hud-top">
+        <span class="hud-solo">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h5l-1 8 9-12h-5l1-8z"/></svg>
+          <b>SOLO CHALLENGE</b>
         </span>
-        <div class="fighter-body">
-          <div class="fighter-line">
-            <span class="fighter-tag tag-player">PLAYER</span>
-            <strong class="fighter-name">나</strong>
-          </div>
-          <div class="hp-track"><span class="hp-fill hp-player" id="playerHpFill"></span></div>
-          <div class="hp-foot">
-            <span>HP</span>
-            <span class="hp-note">정답으로 공격 · 오답은 피격</span>
-            <span class="fighter-hp" id="playerHpText">100 / 100</span>
-          </div>
-        </div>
-      </article>
-
-      <div class="vs-badge" aria-hidden="true">
-        <span class="vs-text">VS</span>
-        <span class="vs-round" id="roundBadge">ROUND 1 / 25</span>
+        <span class="hud-stage" id="stageName">STAGE 1 · 전체 혼합</span>
+        <span class="hud-top-right">
+          <span class="combo-chip" id="comboChip" hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2c.3 3.2-1.2 4.7-2.7 6.2C9.2 9.8 8 11.3 8 13.6A4.6 4.6 0 0 0 12.6 18 4.4 4.4 0 0 0 17 13.6c0-1.7-.8-2.7-1.6-3.7-.6-.8-1.2-1.5-1.4-2.4-.6 1-1 1.6-1.7 2.3-.6.6-1.3 1.3-1.3 2.6 0 .7.3 1.2.7 1.6-.1-1 .4-1.6 1-2.2.5-.5 1-1 1.3-1.8.6 1.4 1.6 2.3 2.4 3.4.7.9 1 1.7 1 2.8a3 3 0 0 1-3 3 3.2 3.2 0 0 1-3.2-3.2c0-1.4.7-2.3 1.6-3.2 1-1 2.2-2.1 2.2-4.2 0-1.6-.6-3.6-1.5-5.3z"/></svg>
+            <strong id="comboValue">2 COMBO</strong>
+            <span id="comboMult">×1.2</span>
+          </span>
+          <span class="hud-round" id="roundBadge">Q 1 / 25</span>
+        </span>
       </div>
 
-      <article class="fighter fighter-boss" id="bossCard">
-        <span class="fighter-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c4.4 0 8 3.4 8 7.8V14l-2 1.2V19l-2.2-1.6h-1.4L12 19.6l-2.4-2.2H8.2L6 19v-3.8L4 14v-4.2C4 5.4 7.6 2 12 2z"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="10" r="1.2"/><path d="M10.4 14h3.2"/></svg>
-        </span>
-        <div class="fighter-body">
-          <div class="fighter-line">
-            <span class="fighter-tag tag-boss" id="bossTag">BOSS</span>
-            <strong class="fighter-name" id="bossName">워드 마스터</strong>
-            <span class="boss-down-badge">DOWN</span>
+      <div class="hud-bars">
+        <div class="hud-bar is-focus" id="focusBlock">
+          <div class="hud-bar-head">
+            <span class="hud-label">집중력</span>
+            <span class="hud-value" id="playerHpText">100 / 100</span>
           </div>
-          <div class="hp-track"><span class="hp-fill hp-boss" id="bossHpFill"></span></div>
-          <div class="hp-foot">
-            <span>HP</span>
-            <span class="hp-note" id="stageName">STAGE 1 · 전체 혼합</span>
-            <span class="fighter-hp" id="bossHpText">4,000 / 4,000</span>
-          </div>
+          <div class="hp-track is-focus"><span class="hp-fill hp-focus" id="playerHpFill"></span></div>
+          <p class="hud-note">오답·시간 초과 −20</p>
         </div>
-      </article>
 
-      <div class="combo-chip" id="comboChip" hidden>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2c.3 3.2-1.2 4.7-2.7 6.2C9.2 9.8 8 11.3 8 13.6A4.6 4.6 0 0 0 12.6 18 4.4 4.4 0 0 0 17 13.6c0-1.7-.8-2.7-1.6-3.7-.6-.8-1.2-1.5-1.4-2.4-.6 1-1 1.6-1.7 2.3-.6.6-1.3 1.3-1.3 2.6 0 .7.3 1.2.7 1.6-.1-1 .4-1.6 1-2.2.5-.5 1-1 1.3-1.8.6 1.4 1.6 2.3 2.4 3.4.7.9 1 1.7 1 2.8a3 3 0 0 1-3 3 3.2 3.2 0 0 1-3.2-3.2c0-1.4.7-2.3 1.6-3.2 1-1 2.2-2.1 2.2-4.2 0-1.6-.6-3.6-1.5-5.3z"/></svg>
-        <strong id="comboValue">2 COMBO</strong>
-        <span id="comboMult">×1.2</span>
+        <div class="hud-bar is-stage" id="progressBlock">
+          <div class="hud-bar-head">
+            <span class="hud-label">스테이지 진행</span>
+            <span class="hud-value" id="stageProgressText">0 / 25</span>
+          </div>
+          <div class="hp-track is-stage"><span class="hp-fill hp-stage" id="stageFill"></span></div>
+          <p class="hud-note" id="stageNote">정답으로 다음 웨이브로</p>
+        </div>
       </div>
     </section>
 

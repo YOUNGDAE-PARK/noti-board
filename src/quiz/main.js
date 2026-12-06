@@ -7,16 +7,10 @@ import { runQuizSelftest } from './selftest.js';
 const recordStore = createRecordStore(typeof localStorage === 'undefined' ? null : localStorage);
 const controller = createQuizController();
 
-/** 아직 풀지 않은 문항 수 — 보스 HP를 남은 문항에 맞춥니다. */
-function unansweredCount() {
-  return controller.deck().filter((question) => !controller.answerAt(question.id)).length;
-}
-
 const savedRun = loadBattleRun(typeof localStorage === 'undefined' ? null : localStorage);
 
 const battle = createBattleSession({
   total: controller.deck().length,
-  remaining: unansweredCount(),
   records: recordStore.read(),
   run: savedRun && savedRun.mode === controller.mode() ? savedRun : null,
 });
@@ -28,7 +22,6 @@ function persistRun() {
     mode: controller.mode(),
     total: controller.deck().length,
     hp: snapshot.hp,
-    bossHp: snapshot.bossHp,
     score: snapshot.score,
     combo: snapshot.combo,
     maxCombo: snapshot.maxCombo,
@@ -128,7 +121,7 @@ function settleAnswer(choiceIndex, { timeRatio, timedOut = false }) {
 
   timerView = { mode: 'explain', ratio: Math.max(timeRatio, 0), seconds: 0, duration: timeLimitFor(result.question) };
   refresh({ event });
-  playEffects(event, result);
+  playEffects(event);
   scrollToFeedback();
 }
 
@@ -167,7 +160,7 @@ function refresh({ event = null, restartTimer = false, focusSelector = null, scr
 
 function startNewBattle() {
   baselineBest = battle.snapshot().records.bestScore;
-  battle.reset(controller.deck().length, unansweredCount());
+  battle.reset(controller.deck().length);
   defeatScreen = false;
   persistRun();
 }
@@ -199,6 +192,7 @@ function scrollToFeedback() {
 
 let toastTimer = null;
 const bodyFlashTimers = new Map();
+const scoreFormat = new Intl.NumberFormat('ko-KR');
 
 function showToast(text, tone = 'combo') {
   // 결과 화면에서는 배틀 토스트를 띄우지 않습니다. (지연된 연출 포함)
@@ -232,6 +226,15 @@ function flashBody(className, duration = 480) {
   );
 }
 
+function pulse(element) {
+  if (!element) return;
+  element.classList.remove('is-pulse');
+  // 애니메이션을 다시 시작하려면 레이아웃을 한 번 읽어야 합니다.
+  void element.offsetWidth;
+  element.classList.add('is-pulse');
+  window.setTimeout(() => element.classList.remove('is-pulse'), 520);
+}
+
 function shake(id) {
   const card = document.getElementById(id);
   if (!card) return;
@@ -260,10 +263,10 @@ function drawSlash() {
   window.setTimeout(() => slash.remove(), 520);
 }
 
-function playEffects(event, result, { toast = true } = {}) {
+function playEffects(event, { toast = true } = {}) {
   if (event.type === 'hit') {
-    shake('bossCard');
-    popDamage('bossCard', `-${event.damage}`, event.multiplier >= 2 ? 'crit' : 'hit');
+    pulse(document.getElementById('stageFill'));
+    popDamage('progressBlock', `+${scoreFormat.format(event.gained)}`, event.multiplier >= 2 ? 'crit' : 'hit');
     flashBody('fx-hit');
     drawSlash();
     if (event.combo >= 5) {
@@ -271,17 +274,13 @@ function playEffects(event, result, { toast = true } = {}) {
     } else if (event.combo >= 3) {
       if (toast) showToast(`${event.combo} COMBO! ${comboLabel(event.combo)}`, 'combo');
     }
-    if (event.bossDefeated) {
-      if (toast) window.setTimeout(() => showToast('BOSS DOWN!', 'boss'), 700);
-    }
-    return { ...result };
+    return;
   }
 
-  shake('playerCard');
-  popDamage('playerCard', `-${event.hpLoss}`, 'hurt');
+  shake('focusBlock');
+  popDamage('focusBlock', `-${event.hpLoss}`, 'hurt');
   flashBody('fx-miss', 560);
   if (toast) showToast(event.type === 'timeout' ? 'TIME UP!' : 'MISS!', 'danger');
-  return { ...result };
 }
 
 /* ───────────────────────── 이벤트 ───────────────────────── */

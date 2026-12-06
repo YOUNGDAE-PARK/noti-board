@@ -10,12 +10,12 @@ import { BATTLE_RULES, accuracyOf, comboMultiplier, rankFor, timeLimitFor } from
 // 해석 토글은 화면 상태일 뿐이라 저장하지 않습니다.
 const revealedTranslations = new Set();
 
-const BOSSES = {
-  all: { name: '워드 마스터', tag: 'BOSS · 수능 2000', stage: 'STAGE 1 · 전체 혼합' },
-  blank: { name: '빈칸의 수호자', tag: 'GUARDIAN', stage: 'STAGE 2 · 문장 빈칸' },
-  synonym: { name: '쌍둥이 유의어', tag: 'TWIN', stage: 'STAGE 3 · 유의어·유사어' },
-  antonym: { name: '그림자 반의어', tag: 'SHADOW', stage: 'STAGE 4 · 반의어' },
-  review: { name: '복습의 망령', tag: 'REVENANT', stage: 'STAGE 0 · 복습' },
+const STAGES = {
+  all: 'STAGE 1 · 전체 혼합',
+  blank: 'STAGE 2 · 문장 빈칸',
+  synonym: 'STAGE 3 · 유의어·유사어',
+  antonym: 'STAGE 4 · 반의어',
+  review: 'STAGE 0 · 오답 복습',
 };
 
 const numberFormat = new Intl.NumberFormat('ko-KR');
@@ -34,26 +34,24 @@ function hpRatio(current, max) {
   return max > 0 ? Math.min(Math.max(current / max, 0), 1) : 0;
 }
 
-function renderHud(battle) {
-  const playerCard = document.getElementById('playerCard');
+function renderHud(battle, progress) {
+  const focusBlock = document.getElementById('focusBlock');
   const playerFill = document.getElementById('playerHpFill');
   const playerText = document.getElementById('playerHpText');
-  const bossCard = document.getElementById('bossCard');
-  const bossFill = document.getElementById('bossHpFill');
-  const bossText = document.getElementById('bossHpText');
-  if (!playerFill || !bossFill) return;
+  const stageFill = document.getElementById('stageFill');
+  const stageText = document.getElementById('stageProgressText');
+  if (!playerFill || !stageFill) return;
 
   const ratio = hpRatio(battle.hp, battle.maxHp);
   playerFill.style.transform = `scaleX(${ratio.toFixed(3)})`;
   playerText.textContent = `${formatNumber(battle.hp)} / ${formatNumber(battle.maxHp)}`;
-  playerCard?.classList.toggle('is-low', ratio <= 0.4);
-  playerCard?.classList.toggle('is-down', battle.hp === 0);
+  focusBlock?.classList.toggle('is-low', ratio <= 0.4);
+  focusBlock?.classList.toggle('is-down', battle.hp === 0);
 
-  const bossRatio = hpRatio(battle.bossHp, battle.bossMaxHp);
-  bossFill.style.transform = `scaleX(${bossRatio.toFixed(3)})`;
-  bossText.textContent = `${formatNumber(battle.bossHp)} / ${formatNumber(battle.bossMaxHp)}`;
-  bossCard?.classList.toggle('is-low', bossRatio <= 0.4);
-  bossCard?.classList.toggle('is-defeated', Boolean(battle.bossDefeated));
+  const stageRatio = hpRatio(progress.answered, progress.total);
+  stageFill.style.transform = `scaleX(${stageRatio.toFixed(3)})`;
+  stageText.textContent = `${formatNumber(progress.answered)} / ${formatNumber(progress.total)}`;
+  stageFill.classList.toggle('is-complete', progress.total > 0 && progress.answered >= progress.total);
 
   const combo = document.getElementById('comboChip');
   if (combo) {
@@ -68,20 +66,15 @@ function renderHud(battle) {
   }
 }
 
-function renderBossHead(controller, battle) {
-  const boss = BOSSES[controller.mode()] || BOSSES.all;
-  const name = document.getElementById('bossName');
-  const tag = document.getElementById('bossTag');
+function renderStageHead(controller, battle) {
   const stage = document.getElementById('stageName');
-  if (name) name.textContent = boss.name;
-  if (tag) tag.textContent = boss.tag;
-  if (stage) stage.textContent = boss.stage;
+  if (stage) stage.textContent = STAGES[controller.mode()] || STAGES.all;
 
   const round = document.getElementById('roundBadge');
   if (round) {
     const total = controller.deck().length;
     const index = Math.min(controller.state.index + 1, total);
-    round.textContent = `ROUND ${index} / ${total}`;
+    round.textContent = `Q ${index} / ${total}`;
   }
 
   const score = document.getElementById('scoreValue');
@@ -213,7 +206,7 @@ function feedbackHead(question, record, event) {
     return {
       verdict: 'TIME UP!',
       tone: 'wrong',
-      note: `시간 초과 · HP −${BATTLE_RULES.playerHitDamage}`,
+      note: `시간 초과 · 집중력 −${BATTLE_RULES.playerHitDamage}`,
       detail: `정답은 ‘${escapeHtml(question.answer)}’`,
     };
   }
@@ -231,7 +224,7 @@ function feedbackHead(question, record, event) {
   return {
     verdict: 'MISS',
     tone: 'wrong',
-    note: `HP −${BATTLE_RULES.playerHitDamage}`,
+    note: `집중력 −${BATTLE_RULES.playerHitDamage}`,
     detail: picked ? `고른 답 ‘${escapeHtml(picked.text)}’ · 정답은 ‘${escapeHtml(question.answer)}’` : `정답은 ‘${escapeHtml(question.answer)}’`,
   };
 }
@@ -342,18 +335,18 @@ function renderResult(controller, battle, meta) {
   const remaining = total - answered;
 
   const tone = defeat ? 'defeat' : perfect ? 'perfect' : 'clear';
-  const title = defeat ? 'DEFEAT' : perfect ? 'PERFECT VICTORY' : cleared ? 'STAGE CLEAR' : 'FINISH';
+  const title = defeat ? 'GAME OVER' : perfect ? 'PERFECT CLEAR' : cleared ? 'STAGE CLEAR' : 'PAUSED';
   const subtitle = defeat
-    ? `HP가 모두 소진됐습니다. ${remaining}문제가 남아 있어요.`
+    ? `집중력이 모두 소모됐습니다. ${remaining}문제가 남아 있어요.`
     : perfect
-      ? '한 문제도 놓치지 않고 보스를 쓰러뜨렸습니다.'
+      ? '한 문제도 놓치지 않고 스테이지를 모두 통과했습니다.'
       : cleared
         ? `${total - correct}문제는 다시 한 번 볼까요?`
         : '아직 풀지 않은 문제가 있습니다.';
 
   container.innerHTML = `
     <div class="result-screen ${tone}">
-      <p class="result-kicker">${defeat ? 'BATTLE LOST' : cleared ? 'BATTLE COMPLETE' : 'BATTLE PAUSED'}</p>
+      <p class="result-kicker">${defeat ? 'CHALLENGE FAILED' : cleared ? 'CHALLENGE COMPLETE' : 'CHALLENGE PAUSED'}</p>
       <h2 class="result-title"><span>${title}</span></h2>
       <p class="result-subtitle">${escapeHtml(subtitle)}</p>
       ${meta?.newBest ? '<span class="result-record">NEW BEST</span>' : ''}
@@ -362,12 +355,12 @@ function renderResult(controller, battle, meta) {
         ${statCard('SCORE', formatNumber(battle.score), meta?.previousBest ? `BEST ${formatNumber(battle.records.bestScore)}` : '')}
         ${statCard('정답', `${correct} / ${total}`, `정답률 ${percent(accuracy)}`)}
         ${statCard('MAX COMBO', `${battle.maxCombo}`, '연속 정답')}
-        ${statCard('남은 HP', `${formatNumber(battle.hp)}`, `${formatNumber(battle.maxHp)} 중`)}
+        ${statCard('집중력', `${formatNumber(battle.hp)}`, `${formatNumber(battle.maxHp)} 중`)}
       </dl>
       <div class="arena-actions result-actions">
         ${
           defeat
-            ? '<button type="button" class="arena-btn btn-attack" data-quiz-action="revive">HP 회복하고 이어서 도전</button>'
+            ? '<button type="button" class="arena-btn btn-attack" data-quiz-action="revive">집중력 회복하고 이어서 도전</button>'
             : `<button type="button" class="arena-btn btn-attack" data-quiz-action="restart">${
                 isReviewMode ? '복습 문제 다시 풀기' : '이 유형 다시 풀기'
               }</button>`
@@ -439,8 +432,9 @@ function renderSide(controller, battle) {
 
 export function renderQuiz(controller, battle, context = {}) {
   renderModeTabs(controller);
-  renderBossHead(controller, battle);
-  renderHud(battle);
+  const progress = controller.stats();
+  renderStageHead(controller, battle);
+  renderHud(battle, progress);
 
   if (controller.isFinished() || context.defeat) {
     renderResult(controller, battle, context);

@@ -50,7 +50,7 @@ export function runQuizSelftest() {
     `${comboMultiplier(1)} / ${comboMultiplier(2)} / ${comboMultiplier(6)} / ${comboMultiplier(20)}`
   );
 
-  // 2) 정답 → 콤보·점수·보스 데미지
+  // 2) 정답 → 콤보·점수·스피드 보너스
   const base = createBattleState(10);
   const hit = applyOutcome(base, { correct: true, timeRatio: 0.5 });
   check(
@@ -58,9 +58,9 @@ export function runQuizSelftest() {
     hit.event.type === 'hit' &&
       hit.state.combo === 1 &&
       hit.state.score === hit.event.gained &&
-      hit.state.bossHp === base.bossMaxHp - hit.event.damage &&
+      hit.event.speedBonus > 0 &&
       hit.state.hp === base.maxHp,
-    `score=${hit.state.score}, dmg=${hit.event.damage}, boss=${hit.state.bossHp}`
+    `score=${hit.state.score}, speed=${hit.event.speedBonus}`
   );
 
   // 3) 빠른 정답이 더 높은 점수
@@ -92,36 +92,21 @@ export function runQuizSelftest() {
   const afterDefeat = applyOutcome(dying, { correct: false, timeRatio: 0 });
   check('hp-floor', afterDefeat.state.hp === 0, `hp=${afterDefeat.state.hp}`);
 
-  // 7) 보스 HP 바닥 + 격파 이벤트는 한 번만
-  let smashing = base;
-  let firstDown = 0;
-  for (let i = 0; i < 40 && smashing.bossHp > 0; i += 1) {
-    const result = applyOutcome(smashing, { correct: true, timeRatio: 1 });
-    if (result.event.bossDefeated) firstDown += 1;
-    smashing = result.state;
-  }
+  // 7) 콤보가 길어져도 점수는 계속 오르고 배율은 3배에서 멈춤
+  let rushing = base;
+  for (let i = 0; i < 40; i += 1) rushing = applyOutcome(rushing, { correct: true, timeRatio: 1 }).state;
   check(
-    'boss-defeat',
-    smashing.bossHp === 0 && smashing.bossDefeated === true && firstDown === 1,
-    `boss=${smashing.bossHp}, firstDown=${firstDown}`
+    'combo-cap-growth',
+    rushing.combo === 40 &&
+      comboMultiplier(rushing.combo) === 3 &&
+      rushing.score > base.score &&
+      rushing.maxCombo === 40,
+    `combo=${rushing.combo}, score=${rushing.score}`
   );
 
   // 8) 재도전하면 HP 회복
   const revived = reviveState(dying);
   check('revive', revived.hp === revived.maxHp && revived.defeated === false, `hp=${revived.hp}`);
-
-  // 8-1) 이미 푼 문항은 보스 HP에서 이미 깎인 것으로 시작
-  const partial = createBattleState(10, { remaining: 4 });
-  const allDoneState = createBattleState(10, { remaining: 0 });
-  check(
-    'boss-remaining-hp',
-    partial.bossMaxHp === 1600 &&
-      partial.bossHp === 640 &&
-      partial.bossDefeated === false &&
-      allDoneState.bossHp === 0 &&
-      allDoneState.bossDefeated === true,
-    `partial=${partial.bossHp}/${partial.bossMaxHp}, done=${allDoneState.bossHp}`
-  );
 
   // 9) 최고 기록은 더 좋은 값만 남김
   const storage = fakeStorage();
@@ -137,23 +122,22 @@ export function runQuizSelftest() {
 
   // 9-1) 진행 중인 판 저장·복원 (새로고침 이어하기) + 깨진 값 보정
   const runStore = fakeStorage();
-  saveBattleRun(runStore, { mode: 'all', total: 10, hp: 60, bossHp: 900, score: 500, combo: 2, maxCombo: 3, hits: 5, misses: 2 });
-  const resumed = createBattleSession({ total: 10, remaining: 6, records, run: loadBattleRun(runStore) }).snapshot();
+  saveBattleRun(runStore, { mode: 'all', total: 10, hp: 60, score: 500, combo: 2, maxCombo: 3, hits: 5, misses: 2 });
+  const resumed = createBattleSession({ total: 10, records, run: loadBattleRun(runStore) }).snapshot();
   const clamped = createBattleSession({
     total: 10,
-    remaining: 6,
     records,
-    run: { total: 10, hp: 900, bossHp: 99999, score: -5, combo: 1, maxCombo: 2, hits: 1, misses: 0 },
+    run: { total: 10, hp: 900, score: -5, combo: 1, maxCombo: 2, hits: 1, misses: 0 },
   }).snapshot();
   check(
     'run-restore',
-    resumed.hp === 60 && resumed.score === 500 && resumed.bossHp === 900 && resumed.maxCombo === 3,
-    `hp=${resumed.hp}, score=${resumed.score}, boss=${resumed.bossHp}`
+    resumed.hp === 60 && resumed.score === 500 && resumed.maxCombo === 3 && resumed.combo === 2,
+    `hp=${resumed.hp}, score=${resumed.score}`
   );
   check(
     'run-clamp',
-    clamped.hp === 100 && clamped.bossHp === 1600 && clamped.score === 0,
-    `hp=${clamped.hp}, boss=${clamped.bossHp}, score=${clamped.score}`
+    clamped.hp === 100 && clamped.score === 0,
+    `hp=${clamped.hp}, score=${clamped.score}`
   );
 
   // 10) 유형별 제한 시간
@@ -220,14 +204,14 @@ export function runQuizSelftest() {
 
   // 14) 화면 뼈대 — HUD·타이머·보기·복습 목록이 실제로 그려졌는지
   const playerFill = document.getElementById('playerHpFill');
-  const bossFill = document.getElementById('bossHpFill');
+  const stageFill = document.getElementById('stageFill');
   const options = document.querySelectorAll('[data-quiz-action="answer"]');
   const reviewList = document.querySelector('.review-list');
   const timerText = document.getElementById('timerText');
   check(
     'dom-arena',
     Boolean(playerFill?.style.transform) &&
-      Boolean(bossFill?.style.transform) &&
+      Boolean(stageFill?.style.transform) &&
       options.length === 4 &&
       Boolean(reviewList) &&
       /초/.test(timerText?.textContent || ''),

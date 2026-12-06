@@ -1,21 +1,17 @@
-// 배틀 스터디 규칙 — HP·콤보·스코어·보스 데미지 계산을 한곳에 모읍니다.
+// 배틀 스터디 규칙 — 혼자 하는 학습 챌린지의 집중력·콤보·스코어 계산.
 //
-// 학습 기록(`yunha_english_quiz_v2`)은 quizStore가 그대로 맡고, 이 파일은 배틀의
-// 수치 규칙과 최고 기록(`yunha_english_quiz_battle_v1`)만 다룹니다. 두 키는 분리되어
-// 있어서 배틀 기록을 지워도 푼 문제·복습 목록은 남습니다.
+// 대결 상대는 없습니다. 플레이어의 집중력(HP)과 스테이지 진행, 콤보, 개인 최고 기록만
+// 다룹니다. 학습 기록(`yunha_english_quiz_v2`)은 quizStore가 그대로 맡고, 이 파일은
+// 점수 규칙과 최고 기록(`yunha_english_quiz_battle_v1`), 진행 중인 판만 저장합니다.
 
 export const BATTLE_RECORDS_KEY = 'yunha_english_quiz_battle_v1';
-/** 진행 중인 한 판의 HP·점수 — 새로고침해도 이어서 싸울 수 있게 저장합니다. */
+/** 진행 중인 한 판의 집중력·점수 — 새로고침해도 이어서 도전할 수 있게 저장합니다. */
 export const BATTLE_RUN_KEY = 'yunha_english_quiz_battle_run_v1';
 
 export const BATTLE_RULES = Object.freeze({
   playerMaxHp: 100,
-  /** 오답·시간 초과 1회당 잃는 HP. 5번 맞으면 패배합니다. */
+  /** 오답·시간 초과 1회당 잃는 집중력. 5번 놓치면 게임 오버입니다. */
   playerHitDamage: 20,
-  /** 정답 1회의 기본 공격력. */
-  baseDamage: 100,
-  /** 문제당 보스 HP. 25문항이면 4,000 — 콤보를 이어야 보스가 쓰러집니다. */
-  bossHpPerQuestion: 160,
   /** 정답 기본 점수와 남은 시간 비율만큼의 스피드 보너스. */
   baseScore: 100,
   speedBonus: 100,
@@ -62,26 +58,18 @@ function positiveInt(value, fallback) {
   return Number.isFinite(number) && number > 0 ? number : fallback;
 }
 
-/** 새 배틀 상태를 만듭니다. 보스 HP는 문항 수에 비례하고, 이미 푼 문항은 이미 깎인 것으로 봅니다. */
-export function createBattleState(total, { remaining } = {}) {
-  const questions = positiveInt(total, 1);
-  const leftNumber = Number(remaining);
-  const left = Number.isFinite(leftNumber) ? Math.min(Math.max(Math.floor(leftNumber), 0), questions) : questions;
-  const bossMaxHp = questions * BATTLE_RULES.bossHpPerQuestion;
-  const bossHp = Math.min(bossMaxHp, left * BATTLE_RULES.bossHpPerQuestion);
+/** 새 챌린지 상태. 집중력은 가득, 점수·콤보는 0에서 시작합니다. */
+export function createBattleState(total) {
   return {
-    total: questions,
+    total: positiveInt(total, 1),
     hp: BATTLE_RULES.playerMaxHp,
     maxHp: BATTLE_RULES.playerMaxHp,
-    bossHp,
-    bossMaxHp,
     score: 0,
     combo: 0,
     maxCombo: 0,
     hits: 0,
     misses: 0,
     defeated: false,
-    bossDefeated: bossHp === 0,
   };
 }
 
@@ -99,16 +87,11 @@ export function applyOutcome(state, outcome) {
   if (correct) {
     const combo = state.combo + 1;
     const multiplier = comboMultiplier(combo);
-    const damage = Math.round(BATTLE_RULES.baseDamage * multiplier * (0.7 + 0.6 * timeRatio));
     const gained = Math.round((BATTLE_RULES.baseScore + BATTLE_RULES.speedBonus * timeRatio) * multiplier);
-    const bossHp = Math.max(0, state.bossHp - damage);
-    const bossDefeated = state.bossDefeated || bossHp === 0;
 
     return {
       state: {
         ...state,
-        bossHp,
-        bossDefeated,
         score: state.score + gained,
         combo,
         maxCombo: Math.max(state.maxCombo, combo),
@@ -117,12 +100,11 @@ export function applyOutcome(state, outcome) {
       event: {
         type: 'hit',
         correct: true,
-        damage,
         gained,
         multiplier,
         combo,
         timeRatio,
-        bossDefeated: bossDefeated && !state.bossDefeated,
+        speedBonus: Math.round(BATTLE_RULES.speedBonus * timeRatio * multiplier),
         defeated: false,
       },
     };
@@ -146,12 +128,11 @@ export function applyOutcome(state, outcome) {
       combo: 0,
       timeRatio,
       defeated,
-      bossDefeated: false,
     },
   };
 }
 
-/** 패배 후 재도전 — HP를 가득 채우고 같은 무대에 다시 섭니다. */
+/** 게임 오버 후 재도전 — 집중력을 가득 채우고 같은 스테이지에 다시 섭니다. */
 export function reviveState(state) {
   return { ...state, hp: state.maxHp, defeated: false, combo: 0 };
 }
@@ -162,7 +143,7 @@ export function accuracyOf(hits, misses) {
   return answered ? Math.round((hits / answered) * 100) : 0;
 }
 
-/** 결과 화면 등급. 정답률과 클리어 여부로 나눕니다. */
+/** 결과 화면 등급. 정답률과 완주 여부로 나눕니다. */
 export function rankFor({ accuracy, cleared }) {
   if (!cleared) return 'F';
   if (accuracy >= 95) return 'S';
@@ -184,7 +165,8 @@ function sanitizeRecords(raw) {
   return records;
 }
 
-/** localStorage를 감싼 최고 기록 저장소. 저장소가 없어도 조용히 동작합니다. */export function createRecordStore(storage) {
+/** localStorage를 감싼 개인 최고 기록 저장소. 저장소가 없어도 조용히 동작합니다. */
+export function createRecordStore(storage) {
   const read = () => {
     try {
       const raw = storage?.getItem(BATTLE_RECORDS_KEY);
@@ -221,19 +203,16 @@ function sanitizeRecords(raw) {
   };
 }
 
-/** 저장된 한 판을 지금 덱에 맞게 다듬습니다. 숫자가 깨졌으면 새 판으로 시작합니다. */
+/** 저장된 한 판을 지금 상태에 맞게 다듬습니다. 숫자가 깨졌으면 새 판으로 시작합니다. */
 function sanitizeRun(raw, base) {
   const number = (value, fallback = 0) => {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
   };
   const hp = Math.min(Math.max(Math.round(number(raw.hp, base.hp)), 0), base.maxHp);
-  const bossHp = Math.min(Math.max(Math.round(number(raw.bossHp, base.bossHp)), 0), base.bossMaxHp);
   return {
     ...base,
     hp,
-    bossHp,
-    bossDefeated: bossHp === 0,
     score: Math.max(0, Math.round(number(raw.score))),
     combo: Math.max(0, Math.round(number(raw.combo))),
     maxCombo: Math.max(0, Math.round(number(raw.maxCombo))),
@@ -271,12 +250,12 @@ export function clearBattleRun(storage) {
 }
 
 /**
- * 한 판의 배틀을 진행하는 세션. 상태 변경과 최고 기록 저장을 함께 처리합니다.
+ * 한 판의 챌린지를 진행하는 세션. 상태 변경과 최고 기록 저장을 함께 처리합니다.
  * 화면은 snapshot()만 읽고, 결과는 answer()가 돌려주는 event로 연출합니다.
- * run을 넘기면 같은 덱의 이전 판(새로고침 전)에서 HP·점수를 이어받습니다.
+ * run을 넘기면 같은 덱의 이전 판(새로고침 전)에서 집중력·점수를 이어받습니다.
  */
-export function createBattleSession({ total, remaining = total, records = emptyRecords(), run = null, onChange } = {}) {
-  const fresh = createBattleState(total, { remaining });
+export function createBattleSession({ total, records = emptyRecords(), run = null, onChange } = {}) {
+  const fresh = createBattleState(total);
   const restored = run && Number(run.total) === fresh.total ? sanitizeRun(run, fresh) : null;
   let state = restored || fresh;
 
@@ -289,8 +268,8 @@ export function createBattleSession({ total, remaining = total, records = emptyR
       return { ...state, records };
     },
 
-    reset(nextTotal = state.total, nextRemaining = nextTotal) {
-      state = createBattleState(nextTotal, { remaining: nextRemaining });
+    reset(nextTotal = state.total) {
+      state = createBattleState(nextTotal);
       notify();
       return state;
     },
