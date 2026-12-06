@@ -25,6 +25,10 @@ function createEmptyState() {
 
 function sanitizeAnswer(value) {
   if (!value || typeof value !== 'object') return null;
+
+  // 시간 초과는 고른 답이 없습니다. choiceIndex를 비우고 timedOut으로 구분합니다.
+  if (value.timedOut) return { choiceIndex: null, correct: false, timedOut: true };
+
   const choiceIndex = Number(value.choiceIndex);
   if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex > 3) return null;
   return { choiceIndex, correct: Boolean(value.correct) };
@@ -129,14 +133,19 @@ export function createQuizController() {
       return questions.length > 0 && state.index >= questions.length;
     },
 
-    /** 보기를 고르면 채점해 기록합니다. 이미 푼 문제는 다시 채점하지 않습니다. */
-    answer(choiceIndex) {
+    /**
+     * 보기를 고르면 채점해 기록합니다. 이미 푼 문제는 다시 채점하지 않습니다.
+     * 제한 시간을 넘기면 timedOut으로 기록해 오답과 같은 무게로 복습에 쌓습니다.
+     */
+    answer(choiceIndex, { timedOut = false } = {}) {
       const question = current();
       if (!question || state.answers[question.id]) return null;
-      if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex > 3) return null;
+      if (!timedOut && (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex > 3)) return null;
 
       const correctIndex = correctOptionIndex(question);
-      const record = { choiceIndex, correct: choiceIndex === correctIndex };
+      const record = timedOut
+        ? { choiceIndex: null, correct: false, timedOut: true }
+        : { choiceIndex, correct: choiceIndex === correctIndex };
       state.answers[question.id] = record;
       persist();
       return { question, record, correctIndex };

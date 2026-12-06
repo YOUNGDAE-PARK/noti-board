@@ -3,60 +3,114 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>영어 단어 퀴즈 · 윤하네 공유 보드</title>
-  <meta name="description" content="워드마스터 수능 2000 대표 단어 10개로 푸는 영어 퀴즈 — 문장 빈칸, 유의어·유사어, 반의어" />
+  <title>영어 단어 배틀 · 윤하네 공유 보드</title>
+  <meta name="description" content="워드마스터 수능 2000 대표 단어로 즐기는 배틀 스터디 — 문장 빈칸, 유의어·유사어, 반의어를 15~20초 안에 풀고 콤보로 보스를 쓰러뜨리세요." />
+  <meta name="theme-color" content="#04060f" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@500;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="quiz.css" />
 </head>
-<body>
-  <!-- 상단 헤더 -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <a href="index.html" class="btn btn-sm btn-outline quiz-back" title="공유 보드로 돌아가기" aria-label="공유 보드로 돌아가기">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-          <span class="quiz-back-label">공유 보드</span>
-        </a>
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+<body class="quiz-arena">
+  <div class="arena-bg" aria-hidden="true"></div>
+
+  <!-- 상단 바 -->
+  <header class="arena-top">
+    <div class="arena-top-inner">
+      <a href="index.html" class="arena-back" title="공유 보드로 돌아가기" aria-label="공유 보드로 돌아가기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        <span>공유 보드</span>
+      </a>
+
+      <div class="arena-brand">
+        <span class="arena-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H10L9 22l8.5-11.5H12L13 2z"/></svg>
         </span>
-        <div>
+        <div class="arena-brand-text">
+          <p class="arena-kicker">BATTLE STUDY</p>
           <h1>영어 단어 퀴즈</h1>
-          <p class="subtitle">워드마스터 수능 2000 · Day 01~50 대표 단어 10개 · 빈칸 / 유의어 / 반의어</p>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <span id="quizSummary" class="quiz-summary">0 / 25 정답</span>
-        <a href="campus3d.html" class="btn btn-sm btn-outline" title="디미고 3D 캠퍼스 & 평면도 보기">3D 캠퍼스 맵</a>
+      <div class="arena-chips">
+        <span class="arena-chip chip-score"><span class="chip-label">SCORE</span><strong id="scoreValue">0</strong></span>
+        <span class="arena-chip chip-best"><span class="chip-label">BEST</span><strong id="bestScore">0</strong></span>
+        <a href="campus3d.html" class="arena-chip chip-link" title="디미고 3D 캠퍼스 &amp; 평면도 보기">3D 캠퍼스</a>
       </div>
     </div>
   </header>
 
-  <!-- 퀴즈 본문 -->
-  <main class="container quiz-page" id="quizPage">
-    <section class="card quiz-toolbar" aria-label="문제 유형 선택">
-      <div class="filter-tabs" id="quizModeTabs" aria-label="문제 유형"></div>
-      <p class="quiz-toolbar-hint">1~4 또는 A~D 키로도 답을 고를 수 있어요</p>
+  <main class="arena-main" id="quizPage">
+    <!-- 배틀 HUD -->
+    <section class="arena-hud" aria-label="배틀 상태">
+      <article class="fighter fighter-player" id="playerCard">
+        <span class="fighter-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 0-4 4v3a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4z"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>
+        </span>
+        <div class="fighter-body">
+          <div class="fighter-line">
+            <span class="fighter-tag tag-player">PLAYER</span>
+            <strong class="fighter-name">나</strong>
+          </div>
+          <div class="hp-track"><span class="hp-fill hp-player" id="playerHpFill"></span></div>
+          <div class="hp-foot">
+            <span>HP</span>
+            <span class="hp-note">정답으로 공격 · 오답은 피격</span>
+            <span class="fighter-hp" id="playerHpText">100 / 100</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="vs-badge" aria-hidden="true">
+        <span class="vs-text">VS</span>
+        <span class="vs-round" id="roundBadge">ROUND 1 / 25</span>
+      </div>
+
+      <article class="fighter fighter-boss" id="bossCard">
+        <span class="fighter-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c4.4 0 8 3.4 8 7.8V14l-2 1.2V19l-2.2-1.6h-1.4L12 19.6l-2.4-2.2H8.2L6 19v-3.8L4 14v-4.2C4 5.4 7.6 2 12 2z"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="10" r="1.2"/><path d="M10.4 14h3.2"/></svg>
+        </span>
+        <div class="fighter-body">
+          <div class="fighter-line">
+            <span class="fighter-tag tag-boss" id="bossTag">BOSS</span>
+            <strong class="fighter-name" id="bossName">워드 마스터</strong>
+            <span class="boss-down-badge">DOWN</span>
+          </div>
+          <div class="hp-track"><span class="hp-fill hp-boss" id="bossHpFill"></span></div>
+          <div class="hp-foot">
+            <span>HP</span>
+            <span class="hp-note" id="stageName">STAGE 1 · 전체 혼합</span>
+            <span class="fighter-hp" id="bossHpText">4,000 / 4,000</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="combo-chip" id="comboChip" hidden>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2c.3 3.2-1.2 4.7-2.7 6.2C9.2 9.8 8 11.3 8 13.6A4.6 4.6 0 0 0 12.6 18 4.4 4.4 0 0 0 17 13.6c0-1.7-.8-2.7-1.6-3.7-.6-.8-1.2-1.5-1.4-2.4-.6 1-1 1.6-1.7 2.3-.6.6-1.3 1.3-1.3 2.6 0 .7.3 1.2.7 1.6-.1-1 .4-1.6 1-2.2.5-.5 1-1 1.3-1.8.6 1.4 1.6 2.3 2.4 3.4.7.9 1 1.7 1 2.8a3 3 0 0 1-3 3 3.2 3.2 0 0 1-3.2-3.2c0-1.4.7-2.3 1.6-3.2 1-1 2.2-2.1 2.2-4.2 0-1.6-.6-3.6-1.5-5.3z"/></svg>
+        <strong id="comboValue">2 COMBO</strong>
+        <span id="comboMult">×1.2</span>
+      </div>
     </section>
 
-    <div class="quiz-layout">
-      <section class="card quiz-panel" aria-label="문제">
+    <!-- 유형 선택 -->
+    <section class="arena-toolbar" aria-label="문제 유형 선택">
+      <div class="mode-tabs" id="quizModeTabs"></div>
+      <p class="arena-hint">1~4 또는 A~D 키로도 답을 고를 수 있어요</p>
+    </section>
+
+    <div class="arena-layout">
+      <section class="arena-panel" aria-label="문제">
+        <div class="battle-toast" id="battleToast" role="status" aria-live="polite"></div>
         <div id="quizMain"></div>
       </section>
 
-      <aside class="card quiz-side" id="quizSide" aria-label="복습 목록"></aside>
+      <aside class="arena-side" id="quizSide" aria-label="복습 목록"></aside>
     </div>
-  </main>
 
-  <footer class="footer">
-    <p>윤하네 공유 보드 · 영어 단어 퀴즈 기록은 이 브라우저에만 저장됩니다</p>
-  </footer>
+    <p class="arena-note">진행 기록은 이 브라우저에만 저장됩니다 · 공유 보드와 분리된 기록</p>
+  </main>
 
   <script type="module" src="src/quiz/main.js"></script>
 </body>
