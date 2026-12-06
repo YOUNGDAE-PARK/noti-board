@@ -229,6 +229,7 @@ function renderSide(controller) {
   const { total, answered, correct } = controller.summary();
   const rate = answered ? Math.round((correct / answered) * 100) : 0;
   const review = controller.reviewList();
+  const clearLabel = controller.mode() === 'review' ? '복습 기록 지우기' : '현재 유형 기록 지우기';
 
   const reviewItems = review.length
     ? review
@@ -265,7 +266,7 @@ function renderSide(controller) {
       <button type="button" class="btn btn-sm btn-outline" data-quiz-action="retry-wrong" ${review.length ? '' : 'disabled'}>
         틀린 문제만 다시 풀기${review.length ? ` (${review.length})` : ''}
       </button>
-      <button type="button" class="btn btn-sm btn-outline" data-quiz-action="restart">현재 유형 기록 지우기</button>
+      <button type="button" class="btn btn-sm btn-outline" data-quiz-action="restart">${clearLabel}</button>
     </div>
   `;
 }
