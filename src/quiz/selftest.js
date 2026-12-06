@@ -52,12 +52,16 @@ export function runQuizSelftest() {
   const checks = [];
   const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
 
-  // 1) 문제 은행 규모 & 상한 검증 (Day 01~02 = 80단어, ≤3문장, ≤55단어)
+  // 1) 문제 은행 규모 & 상한 검증 (세트별 wordCount 합계 일치, ≤3문장, ≤55단어)
+  const expectedWordTotal = QUIZ_SETS.reduce((sum, set) => sum + (set.wordCount || 0), 0);
   const overSentence = QUIZ_QUESTIONS.filter((q) => q.sentenceCount > 3 || q.wordCount > 55);
   check(
     'bank-integrity',
-    QUIZ_WORDS.length === 80 && QUIZ_SETS.length === 2 && overSentence.length === 0,
-    `words=${QUIZ_WORDS.length}, questions=${QUIZ_QUESTIONS.length}, violations=${overSentence.length}`
+    QUIZ_SETS.length >= 2 &&
+      QUIZ_WORDS.length >= 80 &&
+      QUIZ_WORDS.length === expectedWordTotal &&
+      overSentence.length === 0,
+    `sets=${QUIZ_SETS.length}, words=${QUIZ_WORDS.length}, questions=${QUIZ_QUESTIONS.length}, violations=${overSentence.length}`
   );
 
   // 2) 난이도별 제한 시간 (하 30 / 중 35 / 상 40)

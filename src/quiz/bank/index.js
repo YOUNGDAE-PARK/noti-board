@@ -1,5 +1,7 @@
 import { WM_D01_WORDS } from './wm/WM-D01.js';
 import { WM_D02_WORDS } from './wm/WM-D02.js';
+import { WM_D03_WORDS } from './wm/WM-D03.js';
+import { WM_D04_WORDS } from './wm/WM-D04.js';
 
 export const QUIZ_BOOKS = [
   {
@@ -37,6 +39,22 @@ export const QUIZ_SETS = [
     order: 2,
     wordCount: WM_D02_WORDS.length,
   },
+  {
+    id: 'WM-D03',
+    bookId: 'wm',
+    day: 'Day 03',
+    label: 'Day 03',
+    order: 3,
+    wordCount: WM_D03_WORDS.length,
+  },
+  {
+    id: 'WM-D04',
+    bookId: 'wm',
+    day: 'Day 04',
+    label: 'Day 04',
+    order: 4,
+    wordCount: WM_D04_WORDS.length,
+  },
 ];
 
-export const QUIZ_WORDS = [...WM_D01_WORDS, ...WM_D02_WORDS];
+export const QUIZ_WORDS = [...WM_D01_WORDS, ...WM_D02_WORDS, ...WM_D03_WORDS, ...WM_D04_WORDS];

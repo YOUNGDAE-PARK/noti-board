@@ -649,7 +649,7 @@ export const WM_D01_WORDS = [
       options: [
         { text: 'social', gloss: '사회의, 사교적인', distractorType: null },
         { text: 'solitary', gloss: '혼자의, 고독한', distractorType: 'antonym' },
-        { text: 'special', gloss: '특별한', distractorType: 'confusable' },
+        { text: 'spatial', gloss: '공간의, 공간적인', distractorType: 'confusable' },
         { text: 'private', gloss: '사적인, 개인적인', distractorType: 'syntax-trap' },
       ],
       tip: 'social ties: 사람과 사람을 이어 주는 사회적 유대감.',
@@ -671,7 +671,7 @@ export const WM_D01_WORDS = [
       options: [
         { text: 'communal', gloss: '공동체의, 함께 어울리는', distractorType: null },
         { text: 'solitary', gloss: '고독한, 혼자의', distractorType: 'antonym' },
-        { text: 'special', gloss: '특별한', distractorType: 'confusable' },
+        { text: 'spatial', gloss: '공간의, 공간적인', distractorType: 'confusable' },
         { text: 'financial', gloss: '재정적인', distractorType: 'context-mismatch' },
       ],
       tip: '이웃이 함께 어울리는 공동체 분위기의 social은 communal로 바꿔 쓸 수 있습니다.',
@@ -694,7 +694,7 @@ export const WM_D01_WORDS = [
         { text: 'solitary', gloss: '혼자만의, 고독한', distractorType: null },
         { text: 'sociable', gloss: '사교적인', distractorType: 'near-synonym' },
         { text: 'communal', gloss: '공동의, 함께하는', distractorType: 'near-synonym' },
-        { text: 'special', gloss: '특별한', distractorType: 'confusable' },
+        { text: 'spatial', gloss: '공간의, 공간적인', distractorType: 'confusable' },
       ],
       tip: '여럿이 어울리는(social/sociable)의 반대는 홀로 떨어져 있는(solitary)입니다.',
     },
@@ -1204,9 +1204,9 @@ export const WM_D01_WORDS = [
       syntaxNote:
         '[B2] do not always ~ simply because ...로 목소리가 크다고 늘 큰 영향을 주는 것은 아니라는 부분 부정을 나타냅니다.',
       sentence:
-        'Front-page radio interviews do not always {{have a strong influence on}} voters simply because a candidate speaks loudly. Calm factual reporting often persuades undecided listeners far more effectively.',
+        'Prime-time radio interviews do not always {{have a strong influence on}} voters simply because a candidate speaks loudly. Calm factual reporting often persuades undecided listeners far more effectively.',
       translation:
-        '라디오 주요 인터뷰가 후보자가 목소리를 높여 말한다는 이유만으로 유권자들에게 항상 강한 영향을 끼치는 것은 아니다. 차분한 사실 보도가 마음을 정하지 못한 청취자들을 훨씬 더 효과적으로 설득하곤 한다.',
+        '황금 시간대 라디오 인터뷰가 후보자가 목소리를 높여 말한다는 이유만으로 유권자들에게 항상 강한 영향을 끼치는 것은 아니다. 차분한 사실 보도가 마음을 정하지 못한 청취자들을 훨씬 더 효과적으로 설득하곤 한다.',
       answer: 'exert a major effect on',
       options: [
         { text: 'exert a major effect on', gloss: '~에 큰 영향을 미치다', distractorType: null },
@@ -1520,7 +1520,7 @@ export const WM_D01_WORDS = [
       clueType: 'restatement',
       syntaxCodes: ['C4'],
       syntaxNote:
-        '[C4] 주어절 What distinguishes ~에는 불완전절이 오고, believe 뒤 목적어절에는 완전절을 이끄는 접속사 that이 쓰였습니다.',
+        '[C4] 주어절 What distinguishes ~에는 불완전절이 오고, recognize 뒤 목적어절에는 완전절을 이끄는 접속사 that이 쓰였습니다.',
       sentence:
         'What distinguishes certified organic orchards from factory farms is their reliance on {{local}} soil microbes. Growers recognize that protecting nearby ecosystems keeps crop pests balanced without harsh chemical sprays.',
       translation:
@@ -1580,7 +1580,7 @@ export const WM_D01_WORDS = [
       clueType: 'example',
       syntaxCodes: ['D1'],
       syntaxNote:
-        '[D1] coastal villagers, 긴 관계절이 붙은 marine biologists, and strict fishing rules가 동사 involve의 세 목적어로 병렬 연결됩니다.',
+        '[D1] coastal villagers, 긴 관계절이 붙은 marine biologists, and strict fishing limits가 동사 involve의 세 목적어로 병렬 연결됩니다.',
       sentence:
         'Effective sea turtle protection programs must ___ coastal villagers, trained marine biologists who monitor sandy nesting beaches year-round, and strict fishing limits. Without shared vigilance, baby turtles rarely survive their first week.',
       translation:
@@ -1602,7 +1602,7 @@ export const WM_D01_WORDS = [
       clueType: 'cause-effect',
       syntaxCodes: ['A4', 'E1'],
       syntaxNote:
-        '[E1] Were local rangers not active ~는 If가 생략된 가정법 과거 도치 / [A4] 주어와 본동사 사이에 관계절(, whose livelihoods ~ forests,) 삽입',
+        '[E1] Were local rangers not active ~는 If가 생략된 가정법 과거 도치 / [A4] 주어와 본동사 사이에 관계절(, whose livelihoods ~ streams,) 삽입',
       sentence:
         'Were local rangers not active near reserve borders, illegal hunting would quickly rebound. Rural families, whose livelihoods depend closely on healthy woodland streams, {{are involved in}} restoring degraded wildlife corridors. Their steady cooperation shields endangered mammals across three valleys.',
       translation:
@@ -1706,7 +1706,7 @@ export const WM_D01_WORDS = [
       clueType: 'contrast',
       syntaxCodes: ['E3'],
       syntaxNote:
-        '[E3] should have emphasized는 과거에 그렇게 강조했어야 했는데 그러지 못했다는 유감의 뉘앙스를 담습니다.',
+        '[E3] should have focused on은 과거에 그것에 집중했어야 했는데 그러지 못했다는 유감의 뉘앙스를 담습니다.',
       sentence:
         'The weaving studio should have focused on seam strength before launching its fall coats. Instead, the lead designer chose to {{stress}} flashy metallic threads over sturdy stitching.',
       translation:
@@ -2086,7 +2086,7 @@ export const WM_D01_WORDS = [
       clueType: 'cause-effect',
       syntaxCodes: ['C4', 'E1'],
       syntaxNote:
-        '[E1] Were astronomers to rely ~ 가정법 도치 / [C4] what kind of gas ~ (불완전 의문/관계절)와 Data showing that ~ (완전절 동격 that) 구별',
+        '[E1] Were astronomers to rely ~ 가정법 도치 / [C4] what kind of gas ~ (불완전 의문/관계절)와 Observations confirming that ~ (confirming의 완전한 목적어절 that) 구별',
       sentence:
         'Were astronomers to rely solely on optical brightness, distant dwarf galaxies would remain misclassified. Measuring subtle shifts in starlight helps scientists ___ what kind of gas surrounds a distant gas cloud. Observations confirming that hydrogen cools unevenly further sharpen those distance estimates.',
       translation:
@@ -2147,7 +2147,7 @@ export const WM_D01_WORDS = [
       syntaxCodes: [],
       syntaxNote: '',
       sentence:
-        'Pilots crossing multiple national borders follow strict ___ radio phrases so every air tower understands clearly.',
+        'Pilots crossing borders between countries follow strict ___ radio phrases so every air tower understands clearly.',
       translation:
         '여러 국경을 넘나드는 조종사들은 모든 관제탑이 명확히 이해할 수 있도록 엄격한 국제 무선 용어를 따른다.',
       answer: 'international',
@@ -2227,7 +2227,7 @@ export const WM_D01_WORDS = [
       clueType: 'contrast',
       syntaxCodes: ['B2'],
       syntaxNote:
-        '[B2] not because production slows, but because ~: 원인 부정을 통해 전력 소비 감소의 진짜 이유(배터리 저장장치)를 밝힙니다.',
+        '[B2] not because assembly lines slow, but because ~: 원인 부정을 통해 전력 소비 감소의 진짜 이유(배터리 저장장치)를 밝힙니다.',
       sentence:
         'Modern factories ___ far less grid electricity during afternoon peaks not because assembly lines slow, but because rooftop batteries supply stored power. Clean energy storage trims utility bills without cutting output.',
       translation:
@@ -2249,7 +2249,7 @@ export const WM_D01_WORDS = [
       clueType: 'cause-effect',
       syntaxCodes: ['A1', 'C2'],
       syntaxNote:
-        '[A1] Rarely have coastal towns operated ~ 부정어 도치 / [C2] with smart meters adjusting ~ with+O+분사 부대상황 구문',
+        '[A1] Rarely have coastal towns run ~ 부정어 도치 / [C2] with smart meters adjusting ~ with+O+분사 부대상황 구문',
       sentence:
         'Rarely have coastal towns run water treatment plants without straining fragile power lines. Newer tidal turbines generate clean current while households {{consume less power}}, with smart meters adjusting heaters automatically. Balanced demand keeps winter blackouts rare across the peninsula.',
       translation:

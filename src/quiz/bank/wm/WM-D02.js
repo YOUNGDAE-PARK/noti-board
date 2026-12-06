@@ -2203,7 +2203,7 @@ export const WM_D02_WORDS = [
         { text: 'novel', gloss: '참신한, 기발한', distractorType: null },
         { text: 'familiar', gloss: '익숙한, 흔한', distractorType: 'antonym' },
         { text: 'noble', gloss: '고귀한, 숭고한', distractorType: 'confusable' },
-        { text: 'hollow', gloss: '속이 빈', distractorType: 'context-mismatch' },
+        { text: 'noisy', gloss: '시끄러운', distractorType: 'context-mismatch' },
       ],
       tip: '수능 독해에서 novel은 명사 "(장편) 소설"보다 형용사 "참신한, 전례 없이 새로운" 뜻으로 훨씬 자주 출제됩니다.',
     },
@@ -2678,9 +2678,9 @@ export const WM_D02_WORDS = [
       syntaxNote:
         '[A4] 주어 Early drafts of the trade pact와 동사 produced 사이에 10단어의 양보 분사구가 삽입되었습니다.',
       sentence:
-        'Early drafts of the trade pact, though filled with tense disagreements over tariff wording, {{eventually}} produced a balanced text. Both embassies praised the translators for keeping talks alive.',
+        'Early drafts of the trade pact, though filled with tense disagreements over complex import tariff wording, {{eventually}} produced a balanced text. Both embassies praised the translators for keeping talks alive.',
       translation:
-        '무역 협정의 초기 초안들은 비록 관세 문구를 둘러싼 팽팽한 이견으로 가득 차 있었지만, 결국 균형 잡힌 문안을 만들어 냈다. 양국 대사관은 협상을 이어 간 통번역가들을 칭찬했다.',
+        '무역 협정의 초기 초안들은 비록 복잡한 수입 관세 문구를 둘러싼 팽팽한 이견으로 가득 차 있었지만, 결국 균형 잡힌 문안을 만들어 냈다. 양국 대사관은 협상을 이어 간 통번역가들을 칭찬했다.',
       answer: 'ultimately',
       options: [
         { text: 'ultimately', gloss: '궁극적으로, 결국', distractorType: null },

@@ -24,6 +24,7 @@ jobs:
           rsync -av \
             --exclude='.git/' \
             --exclude='.github/' \
+            --exclude='.agents/' \
             --exclude='.gitignore' \
             --exclude='.cfignore' \
             --exclude='.hallmark/' \
