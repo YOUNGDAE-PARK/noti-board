@@ -18,3 +18,7 @@ Thumbs.db
 .env.*
 *.env
 README.md
+firebase.json
+firestore.rules
+firestore.indexes.json
+.firebaserc

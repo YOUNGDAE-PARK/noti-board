@@ -575,8 +575,9 @@ export function createGamificationWorld({
   gameplay,
   outdoorInteractables,
   onTeleportOutdoor,
+  storage = undefined,
 }) {
-  const sfx = createSFXEngine();
+  const sfx = createSFXEngine(storage);
   const particles = createParticleSystem(scene);
   const spawnPopup = createFloatingPopupSpawner(camera);
   const collectibles = createCollectibleManager({

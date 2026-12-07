@@ -13,7 +13,22 @@ import { createPhysicsController } from './controls/physics.js';
 import { createInputController } from './controls/inputController.js';
 import { createCampusHud } from './ui/campusHud.js';
 import { runCampusSelftest } from './selftest.js';
+import { GAMEPLAY_STORAGE_KEY } from './gameplay/data.js';
+import { MUTE_STORAGE_KEY } from './gamification/sfx.js';
+import { isLocalSelftest } from '../firebase/config.js';
+import { mountAccountBar, promptLegacyMigration, requireGoogleAuth } from '../firebase/authGate.js';
+import { createFirestoreAppIo, createSyncedStorage } from '../firebase/syncedStorage.js';
 
+const CAMPUS_DOC_MAPPINGS = {
+  campus3d: { keys: [GAMEPLAY_STORAGE_KEY, MUTE_STORAGE_KEY], debounceMs: 1200 },
+};
+
+const CAMPUS_LEGACY_LABELS = {
+  [GAMEPLAY_STORAGE_KEY]: '레벨 · 경험치 · 코인 · 업그레이드 · 일과 · 옷장 아이템',
+  [MUTE_STORAGE_KEY]: '효과음 음소거 설정',
+};
+
+function bootCampus3d(storage) {
 const container = document.getElementById('canvas-container');
 const { scene, camera, renderer, composer, bloomPass, controls, sky, applyTimeMode } =
   createSceneRig(container);
@@ -267,6 +282,7 @@ gameplay = createGameplayController({
   onExitBuilding: () => runFadeTransition(() => exitBuilding()),
   onTeleportInside: teleportInsideFloor,
   onToggleSit: toggleSit,
+  storage,
 });
 
 gamification = createGamificationWorld({
@@ -286,6 +302,7 @@ gamification = createGamificationWorld({
     gamification.setActiveZone('outdoor');
     snapCameraBehindPlayer(7.8, 3.5);
   },
+  storage,
 });
 
 gameplay.setFeedbackHooks({
@@ -547,3 +564,59 @@ runCampusSelftest({
   gameplay,
   playerPos,
 });
+}
+
+async function startCampusApp() {
+  if (isLocalSelftest()) {
+    bootCampus3d(typeof localStorage === 'undefined' ? null : localStorage);
+    return;
+  }
+
+  const authSession = await requireGoogleAuth({
+    theme: 'dark',
+    appTitle: '디미고 3D 캠퍼스',
+    appSubtitle: '캐릭터 성장, 코인, 일과 퀘스트, 옷장 데이터를 Google 계정에 저장합니다.',
+  });
+
+  let syncedStorage = null;
+  const accountBar = mountAccountBar('#accountBarSlot', {
+    user: authSession.user,
+    onBeforeSignOut: async () => {
+      if (syncedStorage) {
+        await syncedStorage.flush();
+        syncedStorage.destroy();
+      }
+    },
+    signOut: authSession.signOut,
+  });
+
+  const browserStorage = typeof localStorage === 'undefined' ? null : localStorage;
+  syncedStorage = await createSyncedStorage({
+    uid: authSession.user.uid,
+    docMappings: CAMPUS_DOC_MAPPINGS,
+    io: createFirestoreAppIo(authSession.services, authSession.user.uid),
+    localCache: browserStorage,
+    onStatusChange: accountBar.setSyncStatus,
+  });
+
+  if (!syncedStorage.wasMigrationHandled('campus3d', browserStorage)) {
+    const legacyKeys = syncedStorage.detectLegacyKeys(browserStorage);
+    if (legacyKeys.length > 0) {
+      const shouldImport = await promptLegacyMigration({
+        theme: 'dark',
+        user: authSession.user,
+        title: '기존 3D 캠퍼스 RPG 기록 가져오기',
+        description: '이 브라우저에 저장되어 있던 기존 캐릭터 성장 기록이 있습니다. 현재 로그인한 Google 계정으로 가져올까요?',
+        items: legacyKeys.map((k) => CAMPUS_LEGACY_LABELS[k] || k),
+      });
+      if (shouldImport) {
+        await syncedStorage.importFromLegacy(browserStorage, { clearLegacy: false });
+      }
+      syncedStorage.markMigrationHandled('campus3d', browserStorage);
+    }
+  }
+
+  bootCampus3d(syncedStorage);
+}
+
+startCampusApp();

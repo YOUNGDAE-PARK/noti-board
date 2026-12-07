@@ -18,8 +18,15 @@ import {
   renderSelectedEvents,
   renderTodayHeader,
 } from './renderers.js';
-import { createBoardStore, setSyncStatus } from './store.js';
+import {
+  createBoardStore,
+  extractSyncPayload,
+  registerSyncStatusHook,
+  setSyncStatus,
+} from './store.js';
 import { shiftDateString } from './utils.js';
+import { mountAccountBar, requireGoogleAuth } from '../firebase/authGate.js';
+import { createBoardSync } from '../firebase/boardSync.js';
 
 function applyLockScreen(store) {
   const lockScreen = document.getElementById('lockScreen');
@@ -84,7 +91,7 @@ function bindSearchAndFilterEvents(store) {
   });
 }
 
-function bindNavigationAndModals(store) {
+function bindNavigationAndModals(store, { defaultAuthor = '' } = {}) {
   const saveAndRender = () => {
     store.saveState(true);
     renderAll(store);
@@ -112,7 +119,41 @@ function bindNavigationAndModals(store) {
   document.getElementById('addDocBtn').addEventListener('click', () => openAddDocModal(store, saveAndRender));
   document.getElementById('addBookmarkBtn').addEventListener('click', () => openAddBookmarkModal(store, saveAndRender));
   document.getElementById('addEventBtn').addEventListener('click', () => openEventModal({ store, onSaved: saveAndRender }));
-  document.getElementById('addMemoBtn').addEventListener('click', () => openMemoModal({ store, onSaved: saveAndRender }));
+  document.getElementById('addMemoBtn').addEventListener('click', () =>
+    openMemoModal({ store, onSaved: saveAndRender, defaultAuthor })
+  );
+
+  const importSheetsBtn = document.getElementById('importSheetsBtn');
+  if (importSheetsBtn) {
+    importSheetsBtn.addEventListener('click', async () => {
+      const url = document.getElementById('syncUrlInput')?.value.trim();
+      if (!url) {
+        alert('Google Sheets 웹 앱 URL을 먼저 입력해 주세요.');
+        return;
+      }
+      if (!confirm('기존 Google Sheets의 공유 보드 데이터를 가져와 현재 클라우드 보드에 덮어쓸까요?')) {
+        return;
+      }
+      importSheetsBtn.disabled = true;
+      importSheetsBtn.textContent = '가져오는 중...';
+      try {
+        await store.importFromLegacySheets(url, {
+          onUpdated: () => {
+            applyLockScreen(store);
+            renderAll(store);
+          },
+          onPreload: () => store.preloadDocContents(() => renderDocs(store)),
+        });
+        alert('Google Sheets 데이터를 가져와 클라우드에 저장했습니다.');
+      } catch (err) {
+        console.error('Sheets import error:', err);
+        alert(`Google Sheets 데이터를 가져오지 못했습니다. (${err?.message || '연결 오류'})`);
+      } finally {
+        importSheetsBtn.disabled = false;
+        importSheetsBtn.textContent = '기존 Sheets에서 데이터 가져오기';
+      }
+    });
+  }
 
   document.getElementById('settingsBtn').addEventListener('click', () => openSettingsModal(store));
   document.getElementById('settingsForm').addEventListener('submit', (e) => {
@@ -204,35 +245,76 @@ function bindDelegatedBoardActions(store) {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  const store = createBoardStore();
+document.addEventListener('DOMContentLoaded', async () => {
+  const authSession = await requireGoogleAuth({
+    theme: 'light',
+    appTitle: '윤하네 공유 보드',
+    appSubtitle: '가족 공유 보드를 열람하고 함께 편집하려면 Google 계정으로 로그인하세요.',
+  });
+
+  let store;
+  let boardSync = null;
+  let accountBar = { setSyncStatus: () => {} };
+
+  if (!authSession.isSelftest && authSession.services) {
+    boardSync = createBoardSync({
+      services: authSession.services,
+      user: authSession.user,
+      onRemoteData: (remote) => {
+        store.applyRemoteData(remote, {
+          onUpdated: () => {
+            applyLockScreen(store);
+            renderAll(store);
+          },
+          onPreload: () => store.preloadDocContents(() => renderDocs(store)),
+          pushIfSeeded: true,
+        });
+      },
+      onStatusChange: (status) => {
+        accountBar.setSyncStatus(status);
+      },
+    });
+  }
+
+  store = createBoardStore({ boardSync });
+
+  if (!authSession.isSelftest && authSession.user) {
+    accountBar = mountAccountBar('#accountBarSlot', {
+      user: authSession.user,
+      onBeforeSignOut: async () => {
+        if (boardSync) {
+          await boardSync.flush();
+          boardSync.stop();
+        }
+      },
+      signOut: authSession.signOut,
+    });
+    registerSyncStatusHook((label) => {
+      if (label === '로컬') accountBar.setSyncStatus('offline');
+    });
+  }
 
   renderTodayHeader();
   initLockScreen(store);
   bindSearchAndFilterEvents(store);
-  bindNavigationAndModals(store);
+  bindNavigationAndModals(store, { defaultAuthor: authSession.user?.displayName || '' });
   bindDelegatedBoardActions(store);
 
   renderAll(store);
   store.preloadDocContents(() => renderDocs(store));
 
-  const syncHooks = {
-    onUpdated: () => {
-      applyLockScreen(store);
-      renderAll(store);
-    },
-    onPreload: () => store.preloadDocContents(() => renderDocs(store)),
-  };
-
-  if (store.state.settings.syncUrl) {
+  if (boardSync) {
+    boardSync.start(extractSyncPayload(store.state), store.state.settings.syncUrl);
+  } else if (store.state.settings.syncUrl) {
+    const syncHooks = {
+      onUpdated: () => {
+        applyLockScreen(store);
+        renderAll(store);
+      },
+      onPreload: () => store.preloadDocContents(() => renderDocs(store)),
+    };
     store.pullFromRemote(true, syncHooks);
   } else {
     setSyncStatus('로컬');
   }
-
-  window.addEventListener('focus', () => {
-    if (store.state.settings.syncUrl) {
-      store.pullFromRemote(true, syncHooks);
-    }
-  });
 });

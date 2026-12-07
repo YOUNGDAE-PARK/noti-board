@@ -37,6 +37,10 @@ jobs:
             --exclude='.env.*' \
             --exclude='*.env' \
             --exclude='README.md' \
+            --exclude='firebase.json' \
+            --exclude='firestore.rules' \
+            --exclude='firestore.indexes.json' \
+            --exclude='.firebaserc' \
             ./ /tmp/site-dist/
 
       - name: Deploy to Cloudflare Pages

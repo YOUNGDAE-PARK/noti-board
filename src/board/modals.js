@@ -202,13 +202,14 @@ export function openEventModal({ store, event = null, onSaved }) {
   });
 }
 
-export function openMemoModal({ store, memo = null, onSaved }) {
+export function openMemoModal({ store, memo = null, onSaved, defaultAuthor = '' }) {
   const isEdit = Boolean(memo);
   const selectedColor = memo?.color || 'yellow';
   const colorOptions = MEMO_COLOR_OPTIONS.map(
     ([val, label]) =>
       `<option value="${val}" ${selectedColor === val ? 'selected' : ''}>${label}</option>`
   ).join('');
+  const initialAuthor = memo?.author || defaultAuthor;
 
   openFormModal({
     title: isEdit ? '가족 메모 수정' : '가족 메모 작성',
@@ -216,7 +217,7 @@ export function openMemoModal({ store, memo = null, onSaved }) {
     fieldsHtml: `
       <div class="form-group">
         <label>작성자</label>
-        <input name="author" value="${escapeHtml(memo?.author || '')}" placeholder="예: 엄마 / 아빠 / 민수" required />
+        <input name="author" value="${escapeHtml(initialAuthor)}" placeholder="예: 엄마 / 아빠 / 민수" required />
       </div>
       <div class="form-group">
         <label>메모 색상</label>
@@ -281,7 +282,9 @@ export function submitSettingsForm(store, { onApplyLock, onRenderAll, onPullRemo
   const folderUrl = document.getElementById('driveFolderInput').value.trim();
   if (folderUrl) settings.driveFolderUrl = folderUrl;
 
-  if (settings.syncUrl && settings.syncUrl !== prevSyncUrl) {
+  if (store.hasCloudSync) {
+    store.saveState(true);
+  } else if (settings.syncUrl && settings.syncUrl !== prevSyncUrl) {
     store.saveState(false);
     onPullRemote(false);
   } else {
@@ -290,7 +293,7 @@ export function submitSettingsForm(store, { onApplyLock, onRenderAll, onPullRemo
 
   onRenderAll();
   document.getElementById('settingsModal').classList.add('hidden');
-  if (!settings.syncUrl) setSyncStatus('로컬');
+  if (!store.hasCloudSync && !settings.syncUrl) setSyncStatus('로컬');
 
   if (settings.lockEnabled && (!wasLockEnabled || newPin)) {
     sessionStorage.removeItem(UNLOCK_SESSION_KEY);

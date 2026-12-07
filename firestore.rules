@@ -1,0 +1,204 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (must match authenticated request.auth.uid)
+// Fields:
+//   - email: string (required, max 320 chars) - user email address (PII)
+//   - displayName: string (required, max 120 chars) - user display name
+//   - photoURL: string (required, max 500 chars) - user avatar URL
+//   - createdAt: timestamp (optional on create/legacy, == request.time on creation, immutable on update)
+//   - lastLoginAt: timestamp (required, == request.time)
+//
+// Subcollection: users/{userId}/apps
+// Document ID: {appDoc} (restricted to ['quiz_progress', 'quiz_battle', 'quiz_wrong_notes', 'campus3d'])
+// Fields:
+//   - schemaVersion: int (required, must equal 1)
+//   - entries: map (required, max 10 entries) - serialized app storage key/value pairs
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Collection: sharedBoards
+// Document ID: {boardId} (restricted to 'family')
+// Fields:
+//   - ddays: list (required, max 200 items)
+//   - docs: list (required, max 300 items)
+//   - bookmarks: list (required, max 300 items)
+//   - events: list (required, max 1000 items)
+//   - memos: list (required, max 500 items)
+//   - routines: list (required, max 50 items)
+//   - routineLogs: map (required, max 4000 keys)
+//   - lockSettings: map (optional, keys: ['lockEnabled', 'pin'], lockEnabled is bool, pin is string <= 32 chars)
+//   - updatedAt: timestamp (required, == request.time)
+//   - updatedBy: map (optional, keys: ['uid', 'email', 'displayName'], uid == request.auth.uid)
+//   - clientId: string (optional, max 120 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isAuthenticated() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidOptionalStringField(data, field, maxLen) {
+      return !(field in data) || isValidString(data[field], maxLen);
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isValidMapWithSize(val, maxSize) {
+      return val is map && val.size() <= maxSize;
+    }
+
+    function isAllowedAppDoc(appDoc) {
+      return appDoc in ['quiz_progress', 'quiz_battle', 'quiz_wrong_notes', 'campus3d'];
+    }
+
+    function isAllowedBoardId(boardId) {
+      return boardId == 'family';
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(data, ['email', 'displayName', 'photoURL', 'createdAt', 'lastLoginAt']) &&
+             hasRequiredFields(data, ['email', 'displayName', 'photoURL', 'lastLoginAt']) &&
+             isValidString(data.email, 320) &&
+             isValidString(data.displayName, 120) &&
+             isValidString(data.photoURL, 500) &&
+             data.lastLoginAt == request.time;
+    }
+
+    function isValidUserCreate(data) {
+      return isValidUserProfile(data) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    function isValidUserUpdate(data, existing) {
+      return isValidUserProfile(data) &&
+             (
+               (!('createdAt' in existing) && (!('createdAt' in data) || data.createdAt == request.time)) ||
+               ('createdAt' in existing && 'createdAt' in data && data.createdAt == existing.createdAt)
+             );
+    }
+
+    function isValidAppDoc(data) {
+      return hasOnlyAllowedFields(data, ['schemaVersion', 'entries', 'updatedAt']) &&
+             hasRequiredFields(data, ['schemaVersion', 'entries', 'updatedAt']) &&
+             data.schemaVersion is int &&
+             data.schemaVersion == 1 &&
+             isValidMapWithSize(data.entries, 10) &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidLockSettings(lockSettings) {
+      return lockSettings is map &&
+             hasRequiredFields(lockSettings, ['lockEnabled', 'pin']) &&
+             hasOnlyAllowedFields(lockSettings, ['lockEnabled', 'pin']) &&
+             lockSettings.lockEnabled is bool &&
+             isValidString(lockSettings.pin, 32);
+    }
+
+    function isValidUpdatedBy(updatedBy) {
+      return updatedBy is map &&
+             hasRequiredFields(updatedBy, ['uid']) &&
+             hasOnlyAllowedFields(updatedBy, ['uid', 'email', 'displayName']) &&
+             updatedBy.uid is string &&
+             updatedBy.uid == request.auth.uid &&
+             isValidOptionalStringField(updatedBy, 'email', 320) &&
+             isValidOptionalStringField(updatedBy, 'displayName', 120);
+    }
+
+    function isValidSharedBoard(data) {
+      return hasOnlyAllowedFields(data, [
+               'ddays', 'docs', 'bookmarks', 'events', 'memos',
+               'routines', 'routineLogs', 'lockSettings',
+               'updatedAt', 'updatedBy', 'clientId'
+             ]) &&
+             hasRequiredFields(data, [
+               'ddays', 'docs', 'bookmarks', 'events', 'memos',
+               'routines', 'routineLogs', 'updatedAt'
+             ]) &&
+             isValidList(data.ddays, 200) &&
+             isValidList(data.docs, 300) &&
+             isValidList(data.bookmarks, 300) &&
+             isValidList(data.events, 1000) &&
+             isValidList(data.memos, 500) &&
+             isValidList(data.routines, 50) &&
+             isValidMapWithSize(data.routineLogs, 4000) &&
+             (!('lockSettings' in data) || isValidLockSettings(data.lockSettings)) &&
+             (!('clientId' in data) || isValidString(data.clientId, 120)) &&
+             (!('updatedBy' in data) || isValidUpdatedBy(data.updatedBy)) &&
+             data.updatedAt == request.time;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserCreate(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserUpdate(request.resource.data, resource.data);
+      allow delete: if false;
+
+      match /apps/{appDoc} {
+        allow read: if isOwner(userId) && isAllowedAppDoc(appDoc);
+        allow create: if isOwner(userId) && isAllowedAppDoc(appDoc) && isValidAppDoc(request.resource.data);
+        allow update: if isOwner(userId) && isAllowedAppDoc(appDoc) && isValidAppDoc(request.resource.data);
+        allow delete: if isOwner(userId) && isAllowedAppDoc(appDoc);
+      }
+    }
+
+    match /sharedBoards/{boardId} {
+      allow get: if isAllowedBoardId(boardId) && isVerifiedEmail();
+      allow list: if false;
+      allow create: if isAllowedBoardId(boardId) && isVerifiedEmail() && isValidSharedBoard(request.resource.data);
+      allow update: if isAllowedBoardId(boardId) && isVerifiedEmail() && isValidSharedBoard(request.resource.data);
+      allow delete: if false;
+    }
+  }
+}

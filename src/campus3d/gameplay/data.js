@@ -1,5 +1,7 @@
 export const GAMEPLAY_STORAGE_KEY = 'dimigo_campus_rpg_v1';
 
+const defaultStorage = () => (typeof localStorage === 'undefined' ? null : localStorage);
+
 export const DAILY_QUESTS = [
   { id: 'checkin', title: '08:50 1-1반 등교 출석', place: '본관동 3층 1-1반', reward: 30 },
   { id: 'coding', title: '전공 보안·코딩 실습', place: '본관동 2층 정보보호실습실', reward: 50 },
@@ -163,10 +165,10 @@ function createDefaultGameplayState() {
   };
 }
 
-export function loadGameplayState() {
+export function loadGameplayState(storage = defaultStorage()) {
   const fallback = createDefaultGameplayState();
   try {
-    const raw = localStorage.getItem(GAMEPLAY_STORAGE_KEY);
+    const raw = storage?.getItem(GAMEPLAY_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     return {
@@ -181,17 +183,17 @@ export function loadGameplayState() {
   }
 }
 
-export function saveGameplayState(state) {
+export function saveGameplayState(state, storage = defaultStorage()) {
   try {
-    localStorage.setItem(GAMEPLAY_STORAGE_KEY, JSON.stringify(state));
+    storage?.setItem(GAMEPLAY_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // 시크릿 모드 등 저장 제한 시 무시
   }
 }
 
-export function resetGameplayState() {
+export function resetGameplayState(storage = defaultStorage()) {
   try {
-    localStorage.removeItem(GAMEPLAY_STORAGE_KEY);
+    storage?.removeItem(GAMEPLAY_STORAGE_KEY);
   } catch {
     // 무시
   }

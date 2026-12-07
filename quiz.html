@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@500;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="quiz.css" />
+  <link rel="stylesheet" href="auth.css" />
 </head>
 <body class="quiz-arena">
   <div class="arena-bg" aria-hidden="true"></div>
@@ -38,6 +39,7 @@
         <span class="arena-chip chip-score"><span class="chip-label">SCORE</span><strong id="scoreValue">0</strong></span>
         <span class="arena-chip chip-best"><span class="chip-label">BEST</span><strong id="bestScore">0</strong></span>
         <a href="campus3d.html" class="arena-chip chip-link" title="디미고 3D 캠퍼스 &amp; 평면도 보기">3D 캠퍼스</a>
+        <div id="accountBarSlot" class="account-bar-slot is-dark"></div>
       </div>
     </div>
   </header>
@@ -103,7 +105,7 @@
       <aside class="arena-side" id="quizSide" aria-label="배틀 기록 및 오답 노트"></aside>
     </div>
 
-    <p class="arena-note">진행 기록과 오답 노트는 이 브라우저에만 저장됩니다 · 공유 보드와 분리된 기록</p>
+    <p class="arena-note">진행 기록과 오답 노트는 로그인한 Google 계정에 자동 저장됩니다 · 공유 보드와 분리된 개인 기록</p>
     <div id="wordTooltip" popover="hint" role="tooltip" class="word-tooltip"></div>
   </main>
 

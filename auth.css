@@ -1,0 +1,389 @@
+/* Google 로그인 게이트 · 계정 바 · 데이터 이관 모달 공통 스타일 */
+
+.auth-gate-overlay,
+.auth-migrate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: rgba(245, 245, 242, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #1c1d20;
+}
+
+.auth-gate-overlay[data-auth-theme="dark"],
+.auth-migrate-overlay[data-auth-theme="dark"] {
+  background: rgba(4, 6, 15, 0.86);
+  color: #f1f5f9;
+}
+
+.auth-gate-card,
+.auth-migrate-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1px solid rgba(28, 29, 32, 0.12);
+  border-radius: 16px;
+  padding: 28px 26px;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.16);
+  text-align: center;
+}
+
+[data-auth-theme="dark"] .auth-gate-card,
+[data-auth-theme="dark"] .auth-migrate-card {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.55);
+}
+
+.auth-gate-kicker {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #0d7a71;
+}
+
+[data-auth-theme="dark"] .auth-gate-kicker {
+  color: #38bdf8;
+}
+
+.auth-gate-title {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.auth-gate-desc {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #52555d;
+}
+
+[data-auth-theme="dark"] .auth-gate-desc {
+  color: #cbd5e1;
+}
+
+.auth-gate-spinner {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 16px;
+  border-radius: 999px;
+  border: 3px solid rgba(13, 122, 113, 0.2);
+  border-top-color: #0d7a71;
+  animation: authSpin 0.8s linear infinite;
+}
+
+[data-auth-theme="dark"] .auth-gate-spinner {
+  border-color: rgba(56, 189, 248, 0.2);
+  border-top-color: #38bdf8;
+}
+
+@keyframes authSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.auth-google-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid #d0d5dd;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.auth-google-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+  transform: translateY(-1px);
+}
+
+.auth-google-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.auth-gate-error {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+[data-auth-theme="dark"] .auth-gate-error {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+
+.auth-gate-error.hidden {
+  display: none;
+}
+
+.auth-gate-footnote {
+  margin: 18px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b7280;
+}
+
+[data-auth-theme="dark"] .auth-gate-footnote {
+  color: #94a3b8;
+}
+
+.auth-setup-list {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #374151;
+}
+
+[data-auth-theme="dark"] .auth-setup-list {
+  color: #e2e8f0;
+}
+
+.auth-setup-list code,
+.auth-gate-footnote code {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.18);
+}
+
+/* 이관 확인 모달 */
+.auth-migrate-card {
+  text-align: left;
+}
+
+.auth-migrate-list {
+  margin: 0 0 14px;
+  padding: 10px 14px 10px 28px;
+  border-radius: 10px;
+  background: rgba(13, 122, 113, 0.08);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+[data-auth-theme="dark"] .auth-migrate-list {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.auth-migrate-account {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+[data-auth-theme="dark"] .auth-migrate-account {
+  color: #cbd5e1;
+}
+
+.auth-migrate-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.auth-btn-primary,
+.auth-btn-secondary {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.auth-btn-primary {
+  border: 1px solid #0d7a71;
+  background: #0d7a71;
+  color: #ffffff;
+}
+
+[data-auth-theme="dark"] .auth-btn-primary {
+  border-color: #0284c7;
+  background: #0284c7;
+}
+
+.auth-btn-secondary {
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  background: transparent;
+  color: inherit;
+}
+
+/* 헤더 계정 바 */
+.account-bar-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(28, 29, 32, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  color: #1c1d20;
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+.account-bar-slot.is-dark .account-chip {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+}
+
+.account-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.account-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d7a71;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.account-bar-slot.is-dark .account-avatar-fallback {
+  background: #0284c7;
+}
+
+.account-name {
+  font-weight: 600;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.account-bar-slot.is-dark .sync-badge {
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10b981;
+}
+
+.sync-dot.is-saving {
+  background: #f59e0b;
+  animation: authPulse 1s ease-in-out infinite;
+}
+
+.sync-dot.is-offline {
+  background: #64748b;
+}
+
+.sync-dot.is-error {
+  background: #ef4444;
+}
+
+@keyframes authPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.account-logout-btn {
+  border: 0;
+  background: transparent;
+  color: #52555d;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.account-logout-btn:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.08);
+  color: #111827;
+}
+
+.account-bar-slot.is-dark .account-logout-btn {
+  color: #cbd5e1;
+}
+
+.account-bar-slot.is-dark .account-logout-btn:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.2);
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .account-name {
+    display: none;
+  }
+  .account-chip {
+    gap: 6px;
+    padding: 3px 6px 3px 4px;
+  }
+  .sync-label {
+    font-size: 10.5px;
+  }
+  .auth-migrate-actions {
+    flex-direction: column-reverse;
+  }
+  .auth-btn-primary,
+  .auth-btn-secondary {
+    width: 100%;
+  }
+}

@@ -17,13 +17,14 @@
 - **누적 오답 · 오답풀기**: 오답과 시간 초과를 문항별로 `yunha_english_quiz_lifetime_wrong_v1`에 영구 누적합니다. 상단 **오답풀기 (N)** 탭은 누적 오답이 많은 문제부터(내림차순) 새 덱을 만들어 솔로 배틀로 풀게 하고, 문제 카드·복습 목록·취약 단어 패널에 `누적 오답 3회` 배지를 보여 줍니다. 누적 오답은 “기록 지우고 새 배틀”이나 오답풀기에서 정답을 맞혀도 지워지지 않습니다(삭제 API 자체를 두지 않음). 누적 오답이 0이면 안내 화면과 함께 일반 모드로 돌아가는 버튼을 제공합니다.
 - **문제 생성 기준 문서**: 새 단어·문항을 이어서 만들 때의 출제 기준과 확장 절차는 [docs/QUIZ_GENERATION_GUIDE.md](docs/QUIZ_GENERATION_GUIDE.md)에 정리했습니다.
 - **통합 검색 및 PIN 잠금**: D-Day·문서·북마크·일정·메모 실시간 검색 및 가족 비밀번호(PIN) 잠금 지원
-- **Google Sheets 동기화**: `localStorage` 저장 및 Google Apps Script 웹 앱 URL을 통한 실시간 동기화
+- **Google 계정 로그인 & Cloud Firestore 동기화**: 모든 페이지(`index.html`, `quiz.html`, `campus3d.html`)에서 Google 계정을 필수로 로그인합니다. 공유 보드는 `sharedBoards/family`에 저장되어 로그인한 사용자들이 실시간(`onSnapshot`)으로 함께 공유하고, 영어 단어 퀴즈와 3D 캠퍼스 RPG 기록은 로그인한 Google 계정(`users/{uid}/apps/*`)별로 분리 저장됩니다. 기존 Google Sheets 보드와 브라우저 `localStorage` 기록의 1회 이관도 지원합니다. 연동 절차는 [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md)를 참고하세요.
 
 ## 파일 구조
 
 ```text
 .
 ├── index.html                    # 대시보드 마크업 및 모달 구조
+├── auth.css                      # Google 로그인 게이트 · 계정 바 · 이관 모달 스타일
 ├── tokens.css                    # Hallmark Ink 테마 디자인 토큰
 ├── base.css                      # 기본 리셋 및 타이포그래피·접근성 규칙
 ├── styles.css                    # 대시보드 레이아웃 및 컴포넌트 스타일
@@ -32,7 +33,15 @@
 ├── quiz.html                     # 영어 단어 배틀 페이지 마크업(공유 보드에서 링크로 이동)
 ├── quiz.css                      # 다크 아레나 HUD·HP·타이머·콤보·타격 연출·결과 화면 스타일
 ├── server.js                     # 로컬 정적 파일 개발 서버
+├── firebase.json                 # Firebase Firestore 규칙 설정(정적 배포 제외)
+├── firestore.rules               # Cloud Firestore 보안 규칙(정적 배포 제외)
 ├── src/
+│   ├── firebase/                 # Google 로그인 게이트 · 계정별/공유 Firestore 동기화
+│   │   ├── config.js
+│   │   ├── client.js
+│   │   ├── authGate.js
+│   │   ├── syncedStorage.js
+│   │   └── boardSync.js
 │   ├── board/                    # 공유 보드 상태 관리·렌더링·모달·동기화 모듈
 │   │   ├── defaultData.js
 │   │   ├── utils.js
@@ -63,6 +72,7 @@
 │       └── main.js               # 이벤트·타이머·타격 연출 연결
 ├── docs/
 │   ├── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서
+│   ├── FIREBASE_SETUP.md         # Firebase Auth · Cloud Firestore 연동 가이드
 │   └── QUIZ_GENERATION_GUIDE.md  # 단어 퀴즈 문제 생성 기준·확장 절차
 ├── .cfignore                     # Cloudflare Pages 배포 제외 목록
 └── .github/workflows/deploy.yml  # main 브랜치 push 시 Cloudflare Pages 자동 배포

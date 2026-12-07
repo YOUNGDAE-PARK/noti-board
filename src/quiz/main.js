@@ -1,7 +1,9 @@
 import { createQuizController } from './quizStore.js';
 import { renderQuiz, resetTranslations, toggleTranslation } from './quizView.js';
 import {
+  BATTLE_RECORDS_KEY,
   BATTLE_RULES,
+  BATTLE_RUN_KEY,
   comboLabel,
   createBattleSession,
   createRecordStore,
@@ -9,33 +11,43 @@ import {
   saveBattleRun,
   timeLimitFor,
 } from './battle.js';
+import { QUIZ_STORAGE_KEY } from './data.js';
+import { WRONG_NOTES_KEY } from './lifetime.js';
 import { createCountdown } from './battleTimer.js';
 import { lookupWord } from './glossary.js';
-import { createSpeechController, speechTextForQuestion } from './speech.js';
+import { SPEECH_RATE_KEY, createSpeechController, speechTextForQuestion } from './speech.js';
 import { runQuizSelftest } from './selftest.js';
 import { escapeHtml } from '../board/utils.js';
+import { isLocalSelftest } from '../firebase/config.js';
+import { mountAccountBar, promptLegacyMigration, requireGoogleAuth } from '../firebase/authGate.js';
+import { createFirestoreAppIo, createSyncedStorage } from '../firebase/syncedStorage.js';
 
-const speech = createSpeechController({ storage: typeof localStorage === 'undefined' ? null : localStorage });
+const QUIZ_DOC_MAPPINGS = {
+  quiz_progress: { keys: [QUIZ_STORAGE_KEY, SPEECH_RATE_KEY], debounceMs: 600 },
+  quiz_battle: { keys: [BATTLE_RECORDS_KEY, BATTLE_RUN_KEY], debounceMs: 600 },
+  quiz_wrong_notes: { keys: [WRONG_NOTES_KEY], debounceMs: 600 },
+};
+
+const LEGACY_KEY_LABELS = {
+  [QUIZ_STORAGE_KEY]: '단어 세트 진행률 및 풀이 기록',
+  [SPEECH_RATE_KEY]: '영어 문장 듣기 배속 설정',
+  [BATTLE_RECORDS_KEY]: '배틀 최고 점수 · 최대 콤보 기록',
+  [BATTLE_RUN_KEY]: '진행 중이던 배틀 상태',
+  [WRONG_NOTES_KEY]: '누적 오답 노트 및 취약 분석 이력',
+};
+
+let activeStorage = null;
+let speech = null;
 let speaking = false;
-
-const recordStore = createRecordStore(typeof localStorage === 'undefined' ? null : localStorage);
-const controller = createQuizController();
-
-const savedRun = loadBattleRun(typeof localStorage === 'undefined' ? null : localStorage);
-const sameRunScope =
-  savedRun &&
-  savedRun.mode === controller.mode() &&
-  savedRun.setId === controller.activeSetId();
-
-const battle = createBattleSession({
-  total: controller.deck().length,
-  records: recordStore.read(),
-  run: sameRunScope ? savedRun : null,
-});
+let recordStore = null;
+let controller = null;
+let battle = null;
+let baselineBest = 0;
 
 function persistRun() {
+  if (!battle || !controller) return;
   const snapshot = battle.snapshot();
-  saveBattleRun(typeof localStorage === 'undefined' ? null : localStorage, {
+  saveBattleRun(activeStorage, {
     bookId: controller.bookId(),
     setId: controller.activeSetId(),
     mode: controller.mode(),
@@ -51,8 +63,6 @@ function persistRun() {
   });
 }
 
-let baselineBest = battle.snapshot().records.bestScore;
-
 const timer = createCountdown({
   onTick: (ratio, seconds) => {
     if (timerView.mode === 'running') {
@@ -64,10 +74,33 @@ const timer = createCountdown({
 });
 
 let timerView = { mode: 'idle', ratio: 1, seconds: 0, duration: 35 };
-let defeatScreen = battle.snapshot().hp === 0;
+let defeatScreen = false;
 let lifetimeNotice = false;
 const selectedNoteIds = new Set();
 let closeWordTooltip = () => {};
+
+function initQuizApp(storage) {
+  activeStorage = storage || null;
+  speech = createSpeechController({ storage: activeStorage });
+  speaking = false;
+  recordStore = createRecordStore(activeStorage);
+  controller = createQuizController({ storage: activeStorage });
+
+  const savedRun = loadBattleRun(activeStorage);
+  const sameRunScope =
+    savedRun &&
+    savedRun.mode === controller.mode() &&
+    savedRun.setId === controller.activeSetId();
+
+  battle = createBattleSession({
+    total: controller.deck().length,
+    records: recordStore.read(),
+    run: sameRunScope ? savedRun : null,
+  });
+
+  baselineBest = battle.snapshot().records.bestScore;
+  defeatScreen = battle.snapshot().hp === 0;
+}
 
 /* ───────────────────────── 타이머 ───────────────────────── */
 
@@ -905,11 +938,66 @@ function bindQuizPage(page) {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   const page = document.getElementById('quizPage');
   if (!page) return;
 
+  if (isLocalSelftest()) {
+    const local = typeof localStorage === 'undefined' ? null : localStorage;
+    initQuizApp(local);
+    refresh({ restartTimer: true });
+    bindQuizPage(page);
+    runQuizSelftest();
+    return;
+  }
+
+  const authSession = await requireGoogleAuth({
+    theme: 'dark',
+    appTitle: '영어 단어 배틀',
+    appSubtitle: '학습 진행률, 배틀 기록, 오답 노트를 Google 계정에 저장합니다.',
+  });
+
+  let syncedStorage = null;
+  const accountBar = mountAccountBar('#accountBarSlot', {
+    user: authSession.user,
+    onBeforeSignOut: async () => {
+      timer.stop();
+      speech?.stop();
+      if (syncedStorage) {
+        await syncedStorage.flush();
+        syncedStorage.destroy();
+      }
+    },
+    signOut: authSession.signOut,
+  });
+
+  const browserStorage = typeof localStorage === 'undefined' ? null : localStorage;
+  syncedStorage = await createSyncedStorage({
+    uid: authSession.user.uid,
+    docMappings: QUIZ_DOC_MAPPINGS,
+    io: createFirestoreAppIo(authSession.services, authSession.user.uid),
+    localCache: browserStorage,
+    onStatusChange: accountBar.setSyncStatus,
+  });
+
+  if (!syncedStorage.wasMigrationHandled('quiz', browserStorage)) {
+    const legacyKeys = syncedStorage.detectLegacyKeys(browserStorage);
+    if (legacyKeys.length > 0) {
+      const shouldImport = await promptLegacyMigration({
+        theme: 'dark',
+        user: authSession.user,
+        title: '기존 영어 단어 퀴즈 기록 가져오기',
+        description: '이 브라우저에 저장되어 있던 기존 학습 기록이 발견되었습니다. 현재 로그인한 Google 계정으로 가져올까요?',
+        items: legacyKeys.map((k) => LEGACY_KEY_LABELS[k] || k),
+      });
+      if (shouldImport) {
+        await syncedStorage.importFromLegacy(browserStorage, { clearLegacy: false });
+      }
+      syncedStorage.markMigrationHandled('quiz', browserStorage);
+    }
+  }
+
+  initQuizApp(syncedStorage);
   refresh({ restartTimer: true });
   bindQuizPage(page);
-  runQuizSelftest();
 });

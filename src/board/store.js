@@ -110,7 +110,7 @@ function loadPersistedState() {
   }
 }
 
-function extractSyncPayload(state) {
+export function extractSyncPayload(state) {
   return {
     ddays: state.ddays,
     docs: state.docs,
@@ -126,15 +126,22 @@ function extractSyncPayload(state) {
   };
 }
 
+let statusHook = null;
+export function registerSyncStatusHook(fn) {
+  statusHook = fn;
+}
+
 export function setSyncStatus(label) {
   const el = document.getElementById('syncStatusText');
   if (el) el.textContent = label;
+  if (typeof statusHook === 'function') statusHook(label);
 }
 
-export function createBoardStore() {
+export function createBoardStore({ boardSync = null } = {}) {
   const todayStr = formatDate(new Date());
 
   const store = {
+    hasCloudSync: Boolean(boardSync),
     state: loadPersistedState(),
     ui: {
       currentCategory: 'all',
@@ -150,9 +157,42 @@ export function createBoardStore() {
 
     saveState(pushRemote = true) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store.state));
-      if (pushRemote && store.state.settings.syncUrl) {
+      if (!pushRemote) return;
+      if (boardSync) {
+        boardSync.save(extractSyncPayload(store.state));
+      } else if (store.state.settings.syncUrl) {
         store.pushToRemote();
       }
+    },
+
+    applyRemoteData(remote, { onUpdated, onPreload, pushIfSeeded = true } = {}) {
+      if (!remote || typeof remote !== 'object') return;
+      store.state.ddays = remote.ddays || store.state.ddays;
+      store.state.docs = remote.docs || store.state.docs;
+      store.state.bookmarks = remote.bookmarks || store.state.bookmarks;
+      store.state.events = remote.events || store.state.events;
+      store.state.memos = remote.memos || store.state.memos;
+      store.state.routines = Array.isArray(remote.routines) ? remote.routines : store.state.routines;
+      store.state.routineLogs = remote.routineLogs || store.state.routineLogs;
+      if (remote.lockSettings) {
+        store.state.settings.lockEnabled = Boolean(remote.lockSettings.lockEnabled);
+        if (remote.lockSettings.pin) store.state.settings.pin = remote.lockSettings.pin;
+      }
+
+      const addedSeeds = mergeDefaultSeedItems(store.state);
+      store.saveState(pushIfSeeded && addedSeeds);
+      if (onUpdated) onUpdated();
+      if (onPreload) onPreload();
+    },
+
+    async importFromLegacySheets(syncUrl, hooks = {}) {
+      if (!boardSync) {
+        await store.pullFromRemote(false, hooks);
+        return;
+      }
+      const remote = await boardSync.importFromSheets(syncUrl);
+      store.applyRemoteData(remote, { ...hooks, pushIfSeeded: false });
+      store.saveState(true);
     },
 
     resetToDefault() {
@@ -207,23 +247,7 @@ export function createBoardStore() {
         if (!json.ok) throw new Error(json.error || 'Sync failed');
 
         if (json.data) {
-          const remote = json.data;
-          store.state.ddays = remote.ddays || store.state.ddays;
-          store.state.docs = remote.docs || store.state.docs;
-          store.state.bookmarks = remote.bookmarks || store.state.bookmarks;
-          store.state.events = remote.events || store.state.events;
-          store.state.memos = remote.memos || store.state.memos;
-          store.state.routines = Array.isArray(remote.routines) ? remote.routines : store.state.routines;
-          store.state.routineLogs = remote.routineLogs || store.state.routineLogs;
-          if (remote.lockSettings) {
-            store.state.settings.lockEnabled = Boolean(remote.lockSettings.lockEnabled);
-            if (remote.lockSettings.pin) store.state.settings.pin = remote.lockSettings.pin;
-          }
-
-          const addedSeeds = mergeDefaultSeedItems(store.state);
-          store.saveState(addedSeeds);
-          if (onUpdated) onUpdated();
-          if (onPreload) onPreload();
+          store.applyRemoteData(json.data, { onUpdated, onPreload, pushIfSeeded: true });
         } else {
           await store.pushToRemote();
         }

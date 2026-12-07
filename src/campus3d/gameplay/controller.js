@@ -26,8 +26,10 @@ export function createGameplayController({
   onExitBuilding,
   onTeleportInside,
   onToggleSit,
+  storage = undefined,
 }) {
-  const state = loadGameplayState();
+  const state = loadGameplayState(storage);
+  const persistState = () => saveGameplayState(state, storage);
   let speedBuffTimer = 0;
   let activeModal = null;
   let activeAnimFrame = null;
@@ -133,7 +135,7 @@ export function createGameplayController({
         }
       }
       if (unlockedAny) {
-        saveGameplayState(state);
+        persistState();
         renderHUD();
       }
     } finally {
@@ -157,7 +159,7 @@ export function createGameplayController({
       state.xp = Math.min(state.xp, xpForNextLevel(10));
     }
 
-    saveGameplayState(state);
+    persistState();
     renderHUD();
 
     if (leveledUp) {
@@ -173,7 +175,7 @@ export function createGameplayController({
 
   function addCoins(amount, reason = '', xpAmount = 0) {
     state.coins += amount;
-    saveGameplayState(state);
+    persistState();
     renderHUD();
     if (reason) {
       showToast(`${reason} (+${amount} 🪙 디미코인!)`);
@@ -199,7 +201,7 @@ export function createGameplayController({
     }
     state.questsDone.push(stepId);
     state.coins += q.reward;
-    saveGameplayState(state);
+    persistState();
     renderHUD();
     showToast(`🎉 일과 달성: ${q.title}! (+${q.reward} 🪙, +40 XP)`);
     emitFX({ type: 'quest', text: `🎉 +${q.reward}🪙 +40XP` });
@@ -208,7 +210,7 @@ export function createGameplayController({
     if (state.questsDone.length === DAILY_QUESTS.length && !state.claimedRewards.includes('all-quests-bonus')) {
       state.claimedRewards.push('all-quests-bonus');
       state.coins += 150;
-      saveGameplayState(state);
+      persistState();
       renderHUD();
       addXP(120);
       setTimeout(() => {
@@ -223,7 +225,7 @@ export function createGameplayController({
     if (!state.stamps.includes(buildingId)) {
       state.stamps.push(buildingId);
       state.coins += 20;
-      saveGameplayState(state);
+      persistState();
       renderHUD();
       showToast(`💮 [${buildingTitle}] 첫 방문 스탬프 획득! (+20 🪙, +25 XP)`);
       emitFX({ type: 'quest', text: '💮 스탬프 +20🪙' });
@@ -259,7 +261,7 @@ export function createGameplayController({
         closeModal,
         onSelectMajor: (majorId) => {
           state.major = majorId;
-          saveGameplayState(state);
+          persistState();
           const m = DIMIGO_MAJORS.find((x) => x.id === state.major);
           showToast(`🎓 [${m?.name}] 학과 선택 완료! (${m?.perk})`);
         },
@@ -273,7 +275,7 @@ export function createGameplayController({
           }
           state.coins -= cost;
           state.upgrades[def.id] = lv + 1;
-          saveGameplayState(state);
+          persistState();
           renderHUD();
           emitFX({ type: 'quest', text: `⚡ ${def.name} Lv.${lv + 1}!` });
           showToast(`⚡ [${def.name}] Lv.${lv + 1} 강화 완료!`);
@@ -297,7 +299,7 @@ export function createGameplayController({
               return;
             }
             state.coins -= item.price;
-            saveGameplayState(state);
+            persistState();
             grantSpeedBuff(60);
             showToast('🍫 매점 초코우유 & 와플 꿀맛! 60초간 이동·점프 속도가 빨라집니다!');
             return;
@@ -315,11 +317,11 @@ export function createGameplayController({
 
           state.equipped[item.slot] = item.value;
           student.setCustomization(state.equipped);
-          saveGameplayState(state);
+          persistState();
           renderHUD();
         },
         onResetSave: () => {
-          Object.assign(state, resetGameplayState());
+          Object.assign(state, resetGameplayState(storage));
           student.setCustomization(state.equipped);
           renderHUD();
           showToast('🔄 게임 진행 기록이 초기화되었습니다.');
@@ -589,14 +591,14 @@ export function createGameplayController({
       state.stats.coinsCollected += 1;
       if (comboCount > state.stats.maxCombo) state.stats.maxCombo = comboCount;
       addXP(Math.round(baseXP * Math.min(2.0, multiplier)));
-      saveGameplayState(state);
+      persistState();
       renderHUD();
       checkAchievements();
       return earnedCoins;
     },
     recordJump() {
       state.stats.jumps += 1;
-      saveGameplayState(state);
+      persistState();
     },
     recordTimeAttackResult(type, value) {
       if (type === 'speedrun') {

@@ -85,5 +85,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`윤하네 공유 보드 로컬 서버 실행 중: http://${HOST}:${PORT}`);
+  console.log(`윤하네 공유 보드 로컬 서버 실행 중: http://localhost:${PORT}`);
 });

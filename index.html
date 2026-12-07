@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="auth.css" />
 </head>
 <body>
   <!-- 가족 PIN 잠금 오버레이 -->
@@ -54,6 +55,7 @@
         <button id="settingsBtn" class="btn btn-icon" title="대시보드 설정" aria-label="설정">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
+        <div id="accountBarSlot" class="account-bar-slot"></div>
       </div>
     </div>
   </header>
@@ -189,7 +191,7 @@
   </main>
 
   <footer class="footer">
-    <p>윤하네 공유 보드 · 모든 변경사항은 Google Sheets에 실시간 저장됩니다</p>
+    <p>윤하네 공유 보드 · Google 계정 기반 실시간 클라우드 동기화</p>
   </footer>
 
   <!-- 문서 미리보기 모달 -->
@@ -249,8 +251,11 @@
           <input type="text" id="routineItemsInput" placeholder="예: 스픽, 영어, 국어" />
         </div>
         <div class="form-group">
-          <label for="syncUrlInput">Google Sheets 동기화 URL (Apps Script 웹 앱)</label>
+          <label for="syncUrlInput">기존 Google Sheets 백업 URL (1회 가져오기용)</label>
           <input type="url" id="syncUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+          <div style="margin-top: 6px;">
+            <button type="button" id="importSheetsBtn" class="btn btn-sm btn-outline">기존 Sheets에서 데이터 가져오기</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="driveFolderInput">Google Drive 메인 폴더 URL</label>

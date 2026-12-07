@@ -1,15 +1,17 @@
 export const MUTE_STORAGE_KEY = 'dimigo_sfx_muted';
 
+const defaultStorage = () => (typeof localStorage === 'undefined' ? null : localStorage);
+
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
 
 /**
  * Web Audio API 기반 무에셋 프로시저럴 사운드 엔진
  */
-export function createSFXEngine() {
+export function createSFXEngine(storage = defaultStorage()) {
   let ctx = null;
   let muted = false;
   try {
-    muted = localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+    muted = storage?.getItem(MUTE_STORAGE_KEY) === '1';
   } catch {
     muted = false;
   }
@@ -84,7 +86,7 @@ export function createSFXEngine() {
     toggleMute() {
       muted = !muted;
       try {
-        localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+        storage?.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
       } catch {
         // 무시
       }

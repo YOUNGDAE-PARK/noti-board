@@ -1,0 +1,21 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "database": "(default)",
+    "location": "asia-northeast3"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Yunha Noti Board",
+        "supportEmail": "ydjava@gmail.com",
+        "authorizedRedirectUris": [
+          "https://yunha-noti-board-app.firebaseapp.com/__/auth/handler",
+          "https://yunha-noti-board.pages.dev",
+          "http://localhost:4173"
+        ]
+      }
+    }
+  }
+}
