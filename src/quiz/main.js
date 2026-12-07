@@ -19,7 +19,7 @@ import { SPEECH_RATE_KEY, createSpeechController, speechTextForQuestion } from '
 import { runQuizSelftest } from './selftest.js';
 import { escapeHtml } from '../board/utils.js';
 import { isLocalSelftest } from '../firebase/config.js';
-import { mountAccountBar, promptLegacyMigration, requireGoogleAuth } from '../firebase/authGate.js';
+import { promptLegacyMigration, requireGoogleAuth } from '../firebase/authGate.js';
 import { createFirestoreAppIo, createSyncedStorage } from '../firebase/syncedStorage.js';
 
 const QUIZ_DOC_MAPPINGS = {
@@ -74,6 +74,7 @@ const timer = createCountdown({
 });
 
 let timerView = { mode: 'idle', ratio: 1, seconds: 0, duration: 35 };
+let sessionStarted = false;
 let defeatScreen = false;
 let lifetimeNotice = false;
 const selectedNoteIds = new Set();
@@ -100,6 +101,7 @@ function initQuizApp(storage) {
 
   baselineBest = battle.snapshot().records.bestScore;
   defeatScreen = battle.snapshot().hp === 0;
+  sessionStarted = false;
 }
 
 /* ───────────────────────── 타이머 ───────────────────────── */
@@ -124,7 +126,7 @@ function paintTimer() {
     text.textContent = '해설 중';
   } else if (timerView.mode === 'paused') {
     text.textContent = `일시정지 · ${timerView.seconds}초`;
-  } else if (timerView.mode === 'notice') {
+  } else if (timerView.mode === 'notice' || timerView.mode === 'ready' || timerView.mode === 'idle') {
     text.textContent = '대기 중';
   } else {
     text.textContent = `${timerView.seconds}초 / ${duration}초`;
@@ -133,9 +135,9 @@ function paintTimer() {
 
 function beginQuestion() {
   const question = controller.current();
-  if (!question || controller.isFinished() || battle.snapshot().hp === 0) {
+  if (!sessionStarted || !question || controller.isFinished() || battle.snapshot().hp === 0) {
     timer.stop();
-    timerView = { ...timerView, mode: 'idle' };
+    timerView = { ...timerView, mode: sessionStarted ? 'idle' : 'ready', ratio: 1 };
     paintTimer();
     return;
   }
@@ -280,6 +282,7 @@ function refresh({ event = null, restartTimer = false, focusSelector = null, scr
   const showingResult = controller.isFinished() || defeatScreen;
   renderQuiz(controller, snapshot, {
     event,
+    started: sessionStarted,
     newBest: snapshot.score > 0 && snapshot.score > baselineBest,
     previousBest: baselineBest,
     defeat: defeatScreen,
@@ -291,7 +294,11 @@ function refresh({ event = null, restartTimer = false, focusSelector = null, scr
 
   if (showingResult) hideToast();
 
-  if (restartTimer) {
+  if (!sessionStarted) {
+    timer.stop();
+    timerView = { ...timerView, mode: 'ready', ratio: 1 };
+    paintTimer();
+  } else if (restartTimer) {
     beginQuestion();
   } else {
     paintTimer();
@@ -324,13 +331,16 @@ function startNewBattle() {
 /* ───────────────────────── 스크롤 ───────────────────────── */
 
 const COMPACT_QUERY = '(max-width: 760px)';
-const STICKY_HEADER = 64;
+
+function stickyHeaderHeight() {
+  return document.querySelector('.arena-top')?.offsetHeight || 104;
+}
 
 function scrollToPanelTop() {
   if (!window.matchMedia(COMPACT_QUERY).matches) return;
   const panel = document.querySelector('.arena-panel');
   if (!panel) return;
-  const top = panel.getBoundingClientRect().top + window.scrollY - STICKY_HEADER;
+  const top = panel.getBoundingClientRect().top + window.scrollY - stickyHeaderHeight() - 6;
   window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
 }
 
@@ -338,7 +348,7 @@ function scrollToFeedback() {
   if (!window.matchMedia(COMPACT_QUERY).matches) return;
   const panel = document.querySelector('.feedback-panel:not(.hidden)');
   if (!panel) return;
-  const top = panel.getBoundingClientRect().top + window.scrollY - STICKY_HEADER - 6;
+  const top = panel.getBoundingClientRect().top + window.scrollY - stickyHeaderHeight() - 6;
   window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
 }
 
@@ -453,6 +463,12 @@ function openLifetimeNotice() {
   refresh();
 }
 
+function startQuizSession({ focusSelector = '.skill-option:not(:disabled)' } = {}) {
+  sessionStarted = true;
+  refresh({ restartTimer: true, focusSelector });
+  scrollToPanelTop();
+}
+
 function startLifetimeBattle() {
   const count = controller.startLifetime();
   if (!count) {
@@ -460,9 +476,10 @@ function startLifetimeBattle() {
     return;
   }
   lifetimeNotice = false;
+  sessionStarted = false;
   resetTranslations();
   startNewBattle();
-  refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+  refresh({ restartTimer: false });
   scrollToPanelTop();
 }
 
@@ -665,6 +682,9 @@ function initWordTooltip(page) {
 
 function bindQuizPage(page) {
   closeWordTooltip = initWordTooltip(page);
+  document.getElementById('extendBtn')?.addEventListener('click', () => {
+    handleExtend();
+  });
   page.addEventListener('change', (event) => {
     const checkbox = event.target.closest('[data-quiz-action="toggle-note-select"]');
     if (!checkbox) return;
@@ -701,6 +721,11 @@ function bindQuizPage(page) {
       return;
     }
 
+    if (quizAction === 'start-quiz') {
+      startQuizSession();
+      return;
+    }
+
     if (quizAction === 'next') {
       if (battle.snapshot().hp === 0 && !controller.isFinished()) {
         defeatScreen = true;
@@ -717,6 +742,7 @@ function bindQuizPage(page) {
       const next = controller.advanceToNextSet();
       if (!next) return;
       lifetimeNotice = false;
+      sessionStarted = true;
       resetTranslations();
       startNewBattle();
       refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)', scrollTop: true });
@@ -727,9 +753,10 @@ function bindQuizPage(page) {
       const { bookId } = trigger.dataset;
       if (!controller.selectBook(bookId)) return;
       lifetimeNotice = false;
+      sessionStarted = false;
       resetTranslations();
       startNewBattle();
-      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      refresh({ restartTimer: false });
       scrollToPanelTop();
       return;
     }
@@ -739,9 +766,10 @@ function bindQuizPage(page) {
       const targetSet = rawSet === '' ? null : rawSet;
       if (!controller.selectSet(targetSet)) return;
       lifetimeNotice = false;
+      sessionStarted = false;
       resetTranslations();
       startNewBattle();
-      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      refresh({ restartTimer: false });
       scrollToPanelTop();
       return;
     }
@@ -782,9 +810,10 @@ function bindQuizPage(page) {
       }
       if (mode === 'review' || !controller.setMode(mode)) return;
       lifetimeNotice = false;
+      sessionStarted = false;
       resetTranslations();
       startNewBattle();
-      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      refresh({ restartTimer: false });
       scrollToPanelTop();
       return;
     }
@@ -796,7 +825,8 @@ function bindQuizPage(page) {
 
     if (quizAction === 'close-lifetime-empty') {
       lifetimeNotice = false;
-      refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
+      sessionStarted = false;
+      refresh({ restartTimer: false });
       scrollToPanelTop();
       return;
     }
@@ -808,9 +838,10 @@ function bindQuizPage(page) {
       const wasLifetime = controller.mode() === 'lifetime';
       controller.dismissWrongNote(qid);
       if (wasLifetime && controller.lifetimeCount() === 0) {
+        sessionStarted = false;
         startNewBattle();
       }
-      refresh({ restartTimer: wasLifetime });
+      refresh({ restartTimer: sessionStarted && wasLifetime });
       return;
     }
 
@@ -821,9 +852,10 @@ function bindQuizPage(page) {
       const wasLifetime = controller.mode() === 'lifetime';
       controller.dismissWrongNotes(ids);
       if (wasLifetime && controller.lifetimeCount() === 0) {
+        sessionStarted = false;
         startNewBattle();
       }
-      refresh({ restartTimer: wasLifetime });
+      refresh({ restartTimer: sessionStarted && wasLifetime });
       return;
     }
 
@@ -843,9 +875,10 @@ function bindQuizPage(page) {
     if (quizAction === 'restart') {
       const { answered } = controller.stats();
       const label =
-        controller.mode() === 'review' ? '복습 문제' : controller.mode() === 'lifetime' ? '오답풀기 문제' : '현재 세트';
+        controller.mode() === 'review' ? '오답풀기 문제' : controller.mode() === 'lifetime' ? '누적오답풀기 문제' : '현재 세트';
       if (answered > 0 && !window.confirm(`${label}의 푼 기록을 지우고 새 배틀을 시작할까요?\n\n오답 노트는 그대로 유지됩니다.`)) return;
       lifetimeNotice = false;
+      sessionStarted = true;
       controller.restart();
       resetTranslations();
       startNewBattle();
@@ -858,6 +891,7 @@ function bindQuizPage(page) {
       const count = controller.retryWrong();
       if (!count) return;
       lifetimeNotice = false;
+      sessionStarted = true;
       resetTranslations();
       startNewBattle();
       refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
@@ -868,6 +902,7 @@ function bindQuizPage(page) {
     if (quizAction === 'revive') {
       battle.revive();
       defeatScreen = false;
+      sessionStarted = true;
       if (controller.answerAt(controller.current()?.id)) controller.next();
       persistRun();
       refresh({ restartTimer: true, focusSelector: '.skill-option:not(:disabled)' });
@@ -886,7 +921,7 @@ function bindQuizPage(page) {
       }
       return;
     }
-    if (timerView.mode === 'paused') {
+    if (sessionStarted && timerView.mode === 'paused') {
       timer.resume();
       timerView = { ...timerView, mode: 'running' };
       paintTimer();
@@ -895,7 +930,7 @@ function bindQuizPage(page) {
 
   window.addEventListener('beforeunload', () => speech.stop());
 
-  // 키보드: 1~4 또는 A~D 답 고르기, E 시간 연장, S 문장 듣기, Enter·→ 다음 문제
+  // 키보드: Enter 시작, 1~4 또는 A~D 답 고르기, E 시간 연장, S 문장 듣기, Enter·→ 다음 문제
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (lifetimeNotice) return;
@@ -903,6 +938,16 @@ function bindQuizPage(page) {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
     const key = event.key.toLowerCase();
+    if (!sessionStarted) {
+      if (key === 'enter' && tag !== 'BUTTON' && tag !== 'A') {
+        const startBtn = page.querySelector('[data-quiz-action="start-quiz"]');
+        if (startBtn) {
+          event.preventDefault();
+          startBtn.click();
+        }
+      }
+      return;
+    }
     if (key === 's' && !controller.isFinished()) {
       event.preventDefault();
       toggleSentenceSpeech();
@@ -945,6 +990,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (isLocalSelftest()) {
     const local = typeof localStorage === 'undefined' ? null : localStorage;
     initQuizApp(local);
+    refresh({ restartTimer: false });
+    window.__quizReadyCheck = {
+      hasStartBtn: Boolean(document.querySelector('[data-quiz-action="start-quiz"]')),
+      timerRunning: timer.isRunning(),
+    };
+    sessionStarted = true;
     refresh({ restartTimer: true });
     bindQuizPage(page);
     runQuizSelftest();
@@ -958,26 +1009,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   let syncedStorage = null;
-  const accountBar = mountAccountBar('#accountBarSlot', {
-    user: authSession.user,
-    onBeforeSignOut: async () => {
-      timer.stop();
-      speech?.stop();
-      if (syncedStorage) {
-        await syncedStorage.flush();
-        syncedStorage.destroy();
-      }
-    },
-    signOut: authSession.signOut,
-  });
-
   const browserStorage = typeof localStorage === 'undefined' ? null : localStorage;
   syncedStorage = await createSyncedStorage({
     uid: authSession.user.uid,
     docMappings: QUIZ_DOC_MAPPINGS,
     io: createFirestoreAppIo(authSession.services, authSession.user.uid),
     localCache: browserStorage,
-    onStatusChange: accountBar.setSyncStatus,
+    onStatusChange: () => {},
   });
 
   if (!syncedStorage.wasMigrationHandled('quiz', browserStorage)) {
@@ -998,6 +1036,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   initQuizApp(syncedStorage);
-  refresh({ restartTimer: true });
+  refresh({ restartTimer: false });
   bindQuizPage(page);
 });

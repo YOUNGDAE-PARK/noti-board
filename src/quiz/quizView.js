@@ -21,8 +21,8 @@ const MODE_LABELS = {
   blank: '문장 빈칸',
   synonym: '유의어·구문',
   antonym: '반의어',
-  review: '오답 복습',
-  lifetime: '오답풀기 (누적 순)',
+  review: '오답풀기',
+  lifetime: '누적오답풀기',
 };
 
 const DISTRACTOR_LABELS = {
@@ -205,7 +205,7 @@ function renderModeTabs(controller) {
     { id: 'all', label: '전체 혼합', count: setPool.length },
     {
       id: 'lifetime',
-      label: '오답풀기',
+      label: '누적오답풀기',
       count: lifetimeCount,
       text: `(${lifetimeCount})`,
       tone: 'is-wrongbook',
@@ -469,29 +469,27 @@ function feedbackHtml(question, record, event, wrongCount = 0) {
   `;
 }
 
-function timerHtml(question, battle, extended, answered) {
-  const baseLimit = timeLimitFor(question);
-  const displayLimit = baseLimit + (extended ? BATTLE_RULES.extensionSeconds : 0);
-  const canExtend = !answered && !extended && battle.extensionsLeft > 0;
-  return `
-    <div class="timer-track" aria-hidden="true"><span class="timer-fill" id="timerFill"></span></div>
-    <div class="timer-controls">
-      <div class="timer-pill" id="timerPill">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span id="timerText">${displayLimit}초 / ${displayLimit}초</span>
-      </div>
-      <button
-        type="button"
-        class="extend-btn ${extended ? 'is-used' : ''}"
-        id="extendBtn"
-        data-quiz-action="extend"
-        ${canExtend ? '' : 'disabled'}
-        title="세트당 최대 ${BATTLE_RULES.maxExtensionsPerSet}회 · 문항당 1회 +10초 연장 (단축키 E)"
-      >
-        +10초 연장 <span class="extend-count">(${battle.extensionsLeft}/${BATTLE_RULES.maxExtensionsPerSet})</span>
-      </button>
-    </div>
-  `;
+function renderTopTimerControls(controller, battle, { started = true, defeat = false, lifetimeEmpty = false } = {}) {
+  const bar = document.getElementById('topTimerBar');
+  const extendBtn = document.getElementById('extendBtn');
+  const question = controller.current();
+  const record = question ? controller.answerAt(question.id) : null;
+  const extended = question ? controller.isExtended(question.id) : false;
+  const isActiveQuestion =
+    started && !lifetimeEmpty && !defeat && !controller.isFinished() && Boolean(question) && !record;
+
+  if (bar) {
+    bar.classList.toggle('is-active', isActiveQuestion);
+  }
+  if (!extendBtn) return;
+
+  const canExtend = isActiveQuestion && !extended && battle.extensionsLeft > 0;
+  extendBtn.disabled = !canExtend;
+  extendBtn.classList.toggle('is-used', Boolean(isActiveQuestion && extended));
+  const countEl = extendBtn.querySelector('.extend-count');
+  if (countEl) {
+    countEl.textContent = `(${battle.extensionsLeft}/${BATTLE_RULES.maxExtensionsPerSet})`;
+  }
 }
 
 function renderQuestion(controller, battle, event, { defeat = false, speechRate = 1, speaking = false } = {}) {
@@ -500,7 +498,6 @@ function renderQuestion(controller, battle, event, { defeat = false, speechRate 
 
   const question = controller.current();
   const record = controller.answerAt(question.id);
-  const extended = controller.isExtended(question.id);
   const wrongCount = controller.lifetimeCountFor(question.id);
   const { total } = controller.stats();
   const { index } = controller.state;
@@ -516,7 +513,6 @@ function renderQuestion(controller, battle, event, { defeat = false, speechRate 
         <span class="round-day">${escapeHtml(question.day)}</span>
         ${wrongBadgeHtml(wrongCount)}
       </div>
-      ${timerHtml(question, battle, extended, Boolean(record))}
     </div>
     <div class="question-card ${record ? 'is-locked' : ''}">
       <span class="q-watermark" aria-hidden="true">Q${index + 1}</span>
@@ -602,10 +598,10 @@ function renderResult(controller, battle, meta) {
                 }</button>`
         }
         <button type="button" class="arena-btn btn-ghost" data-quiz-action="retry-wrong" ${reviewCount ? '' : 'disabled'}>
-          틀린 문제만 다시 풀기${reviewCount ? ` (${reviewCount})` : ''}
+          오답풀기 (${reviewCount})
         </button>
         <button type="button" class="arena-btn btn-ghost" data-quiz-action="lifetime" ${lifetimeCount ? '' : 'disabled'}>
-          오답풀기${lifetimeCount ? ` (${lifetimeCount})` : ''}
+          누적오답풀기 (${lifetimeCount})
         </button>
         <button type="button" class="arena-btn btn-quiet" data-quiz-action="restart">기록 지우고 새 배틀</button>
       </div>
@@ -728,11 +724,11 @@ function renderSide(controller, battle, selectedNoteIds = new Set()) {
       <p class="weak-note">삭제해도 과거 학습 분석 로그(${analytics.totalErrorEvents}건${analytics.avgReadingWpm ? ` · 평균 ${analytics.avgReadingWpm} WPM` : ''})는 유지됩니다.</p>
     </section>
     <div class="side-actions">
-      <button type="button" class="arena-btn btn-ghost arena-btn-sm" data-quiz-action="lifetime" title="오답 노트에 저장된 문제부터 풀기">
-        오답풀기 (${lifetimeCount})
-      </button>
       <button type="button" class="arena-btn btn-ghost arena-btn-sm" data-quiz-action="retry-wrong" ${review.length ? '' : 'disabled'}>
-        틀린 문제만 다시 풀기${review.length ? ` (${review.length})` : ''}
+        오답풀기 (${review.length})
+      </button>
+      <button type="button" class="arena-btn btn-ghost arena-btn-sm" data-quiz-action="lifetime" title="오답 노트에 저장된 문제부터 풀기">
+        누적오답풀기 (${lifetimeCount})
       </button>
       <button type="button" class="arena-btn btn-quiet arena-btn-sm" data-quiz-action="restart">${clearLabel}</button>
     </div>
@@ -740,6 +736,51 @@ function renderSide(controller, battle, selectedNoteIds = new Set()) {
 }
 
 /* ───────────────────────── 오답 없음 안내 ───────────────────────── */
+
+function renderReadyScreen(controller, battle) {
+  const container = document.getElementById('quizMain');
+  if (!container) return;
+
+  const book = controller.currentBook();
+  const set = controller.currentSet();
+  const mode = controller.mode();
+  const modeLabel = MODE_LABELS[mode] || MODE_LABELS.all;
+  const { total, answered } = controller.stats();
+  const isResume = answered > 0 && answered < total;
+
+  const stageTitle =
+    mode === 'lifetime' || mode === 'review'
+      ? `${book?.shortTitle || '단어장'} · ${modeLabel}`
+      : `${book?.shortTitle || '단어장'} · ${set?.label || 'Day 01'} (${modeLabel})`;
+
+  const progressPill = isResume
+    ? `진행 중 ${answered} / ${total}문항`
+    : `총 ${total}문항`;
+
+  const focusPill =
+    battle.hp < battle.maxHp
+      ? `<span class="ready-pill is-focus">집중력 ${formatNumber(battle.hp)} / ${formatNumber(battle.maxHp)}</span>`
+      : '';
+
+  container.innerHTML = `
+    <div class="ready-screen">
+      <p class="ready-kicker">READY TO BATTLE</p>
+      <h2 class="ready-title">${escapeHtml(stageTitle)}</h2>
+      <div class="ready-meta">
+        <span class="ready-pill">${escapeHtml(progressPill)}</span>
+        <span class="ready-pill">하 30초 · 중 35초 · 상 40초</span>
+        <span class="ready-pill">+10초 연장 최대 ${BATTLE_RULES.maxExtensionsPerSet}회</span>
+        ${focusPill}
+      </div>
+      <div class="ready-actions">
+        <button type="button" class="arena-btn btn-attack ready-start-btn" data-quiz-action="start-quiz">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>${isResume ? '이어서 시작하기' : '배틀 시작하기'}</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
 
 function renderLifetimeEmpty(controller) {
   const container = document.getElementById('quizMain');
@@ -770,10 +811,18 @@ export function renderQuiz(controller, battle, context = {}) {
   renderStageHead(controller, battle);
   renderHud(battle, progress);
 
+  const started = context.started !== false;
+  renderTopTimerControls(controller, battle, {
+    started,
+    defeat: Boolean(context.defeat),
+    lifetimeEmpty: Boolean(context.lifetimeEmpty),
+  });
   if (context.lifetimeEmpty) {
     renderLifetimeEmpty(controller);
   } else if (controller.isFinished() || context.defeat) {
     renderResult(controller, battle, context);
+  } else if (!started) {
+    renderReadyScreen(controller, battle);
   } else {
     renderQuestion(controller, battle, context.event, {
       defeat: battle.hp === 0,

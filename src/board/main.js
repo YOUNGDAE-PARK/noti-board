@@ -279,7 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   store = createBoardStore({ boardSync });
 
   if (!authSession.isSelftest && authSession.user) {
-    accountBar = mountAccountBar('#accountBarSlot', {
+    accountBar = mountAccountBar('#accountSettingsSlot', {
       user: authSession.user,
       onBeforeSignOut: async () => {
         if (boardSync) {

@@ -16,7 +16,7 @@ import { runCampusSelftest } from './selftest.js';
 import { GAMEPLAY_STORAGE_KEY } from './gameplay/data.js';
 import { MUTE_STORAGE_KEY } from './gamification/sfx.js';
 import { isLocalSelftest } from '../firebase/config.js';
-import { mountAccountBar, promptLegacyMigration, requireGoogleAuth } from '../firebase/authGate.js';
+import { promptLegacyMigration, requireGoogleAuth } from '../firebase/authGate.js';
 import { createFirestoreAppIo, createSyncedStorage } from '../firebase/syncedStorage.js';
 
 const CAMPUS_DOC_MAPPINGS = {
@@ -579,24 +579,13 @@ async function startCampusApp() {
   });
 
   let syncedStorage = null;
-  const accountBar = mountAccountBar('#accountBarSlot', {
-    user: authSession.user,
-    onBeforeSignOut: async () => {
-      if (syncedStorage) {
-        await syncedStorage.flush();
-        syncedStorage.destroy();
-      }
-    },
-    signOut: authSession.signOut,
-  });
-
   const browserStorage = typeof localStorage === 'undefined' ? null : localStorage;
   syncedStorage = await createSyncedStorage({
     uid: authSession.user.uid,
     docMappings: CAMPUS_DOC_MAPPINGS,
     io: createFirestoreAppIo(authSession.services, authSession.user.uid),
     localCache: browserStorage,
-    onStatusChange: accountBar.setSyncStatus,
+    onStatusChange: () => {},
   });
 
   if (!syncedStorage.wasMigrationHandled('campus3d', browserStorage)) {
