@@ -931,7 +931,7 @@ svg {
 .timer-pill svg {
   width: 14px;
   height: 14px;
-  color: var(--arena-amber);
+  color: #ff5c6c;
 }
 
 .timer-pill.is-warning {
@@ -965,13 +965,13 @@ svg {
   height: 100%;
   border-radius: 999px;
   transform-origin: left center;
-  background: linear-gradient(90deg, #f59e0b, #ffd24a);
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.7);
+  background: linear-gradient(90deg, #dc2626, #ff4d5f);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.72);
 }
 
 .timer-fill.is-warning {
-  background: linear-gradient(90deg, #e11d3c, #ff7a5c);
-  box-shadow: 0 0 14px rgba(255, 77, 95, 0.7);
+  background: linear-gradient(90deg, #b91c1c, #ff2e4c);
+  box-shadow: 0 0 18px rgba(255, 46, 76, 0.9);
 }
 
 .timer-fill.is-paused {
