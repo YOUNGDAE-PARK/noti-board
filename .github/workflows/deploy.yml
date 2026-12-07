@@ -28,6 +28,7 @@ jobs:
             --exclude='.gitignore' \
             --exclude='.cfignore' \
             --exclude='.hallmark/' \
+            --exclude='.temp/' \
             --exclude='.wrangler/' \
             --exclude='node_modules/' \
             --exclude='package.json' \

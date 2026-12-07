@@ -8,6 +8,8 @@ import { WM_D07_WORDS } from './wm/WM-D07.js';
 import { WM_D08_WORDS } from './wm/WM-D08.js';
 import { WM_D09_WORDS } from './wm/WM-D09.js';
 import { WM_D10_WORDS } from './wm/WM-D10.js';
+import { WM_D11_WORDS } from './wm/WM-D11.js';
+import { WM_D12_WORDS } from './wm/WM-D12.js';
 
 export const QUIZ_BOOKS = [
   {
@@ -109,6 +111,22 @@ export const QUIZ_SETS = [
     order: 10,
     wordCount: WM_D10_WORDS.length,
   },
+  {
+    id: 'WM-D11',
+    bookId: 'wm',
+    day: 'Day 11',
+    label: 'Day 11',
+    order: 11,
+    wordCount: WM_D11_WORDS.length,
+  },
+  {
+    id: 'WM-D12',
+    bookId: 'wm',
+    day: 'Day 12',
+    label: 'Day 12',
+    order: 12,
+    wordCount: WM_D12_WORDS.length,
+  },
 ];
 
 export const QUIZ_WORDS = [
@@ -122,4 +140,6 @@ export const QUIZ_WORDS = [
   ...WM_D08_WORDS,
   ...WM_D09_WORDS,
   ...WM_D10_WORDS,
+  ...WM_D11_WORDS,
+  ...WM_D12_WORDS,
 ];
