@@ -22,6 +22,8 @@ import { WM_D21_WORDS } from './wm/WM-D21.js';
 import { WM_D22_WORDS } from './wm/WM-D22.js';
 import { WM_D23_WORDS } from './wm/WM-D23.js';
 import { WM_D24_WORDS } from './wm/WM-D24.js';
+import { WM_D25_WORDS } from './wm/WM-D25.js';
+import { WM_D26_WORDS } from './wm/WM-D26.js';
 
 export const QUIZ_BOOKS = [
   {
@@ -235,6 +237,22 @@ export const QUIZ_SETS = [
     order: 24,
     wordCount: WM_D24_WORDS.length,
   },
+  {
+    id: 'WM-D25',
+    bookId: 'wm',
+    day: 'Day 25',
+    label: 'Day 25',
+    order: 25,
+    wordCount: WM_D25_WORDS.length,
+  },
+  {
+    id: 'WM-D26',
+    bookId: 'wm',
+    day: 'Day 26',
+    label: 'Day 26',
+    order: 26,
+    wordCount: WM_D26_WORDS.length,
+  },
 ];
 
 export const QUIZ_WORDS = [
@@ -262,4 +280,6 @@ export const QUIZ_WORDS = [
   ...WM_D22_WORDS,
   ...WM_D23_WORDS,
   ...WM_D24_WORDS,
+  ...WM_D25_WORDS,
+  ...WM_D26_WORDS,
 ];
