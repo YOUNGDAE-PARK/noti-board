@@ -16,8 +16,10 @@
 - **배틀 스터디(솔로 챌린지) 모드**: 같은 퀴즈를 다크 아레나 HUD에서 혼자 도전합니다. 문제당 15~20초 카운트다운(마지막 5초 경고), 정답 시 스코어·콤보 배율·스피드 보너스와 진행 바 타격 연출, 오답·시간 초과 시 집중력 20 감소와 화면 흔들림, 집중력이 0이면 GAME OVER 뒤 집중력 회복으로 이어서 도전, 모든 문항을 끝내면 STAGE CLEAR/PERFECT CLEAR 결과를 보여 줍니다. 최고 점수·최대 콤보는 `yunha_english_quiz_battle_v1`, 진행 중인 판(집중력·점수)은 `yunha_english_quiz_battle_run_v1`에 저장되어 새로고침해도 이어집니다. `quiz.html?selftest=1`로 챌린지 규칙·저장·화면 자기 점검을 실행합니다.
 - **누적 오답 · 오답풀기**: 오답과 시간 초과를 문항별로 `yunha_english_quiz_lifetime_wrong_v1`에 영구 누적합니다. 상단 **오답풀기 (N)** 탭은 누적 오답이 많은 문제부터(내림차순) 새 덱을 만들어 솔로 배틀로 풀게 하고, 문제 카드·복습 목록·취약 단어 패널에 `누적 오답 3회` 배지를 보여 줍니다. 누적 오답은 “기록 지우고 새 배틀”이나 오답풀기에서 정답을 맞혀도 지워지지 않습니다(삭제 API 자체를 두지 않음). 누적 오답이 0이면 안내 화면과 함께 일반 모드로 돌아가는 버튼을 제공합니다.
 - **문제 생성 기준 문서**: 새 단어·문항을 이어서 만들 때의 출제 기준과 확장 절차는 [docs/QUIZ_GENERATION_GUIDE.md](docs/QUIZ_GENERATION_GUIDE.md)에 정리했습니다.
+- **수학 오답 메타인지 분석 시스템 (별도 페이지)**: 공유 보드 상단의 `수학 오답 분석` 링크로 이동하는 `math.html`에서 Google Sheets(`오답로그` 시트) JSONP 연동 및 로컬 캐시를 통해 수학 오답을 누적 관리합니다. 상단 탭은 `현황 대시보드`, `유사문제 출제`로 간소화했으며, 대시보드의 **총 누적 오답** 카드(또는 전체 보기 링크)를 누르면 저장시간 내림차순(최신순)으로 정렬된 오답 목록으로 이동합니다. 상세 분석 드로어 안의 `상세 분석` / `원문` 메뉴에서 4단계 메타인지 코칭과 촬영 원문 사진(회전·확대·드라이브 열기)을 함께 볼 수 있으며, CSV 내보내기/TSV 붙여넣기도 지원합니다.
+- **영어 오답 메타인지 분석 시스템 (별도 페이지)**: 공유 보드 상단의 `영어 오답 분석` 링크로 이동하는 `english.html`에서 `영어_오답_누적DB` 기반 초기 데이터(`src/english/seedRecords.js`)와 Google Sheets(`오답로그` 시트) JSONP 연동으로 영어 오답을 누적 관리합니다. `math.html`과 동일한 2탭 구조(`현황 대시보드`, `유사문제 출제`), **총 누적 오답** 카드 클릭 → 저장시간 내림차순(최신순) 오답 목록, 상세 분석 드로어 내 `상세 분석` / `원문`(촬영 원문 사진 + 지문 전체 원문·선택지) 메뉴, 유형·오답원인별 분포, 4단계 메타인지 코칭, CSV 내보내기/TSV 붙여넣기를 지원합니다.
 - **통합 검색 및 PIN 잠금**: D-Day·문서·북마크·일정·메모 실시간 검색 및 가족 비밀번호(PIN) 잠금 지원
-- **Google 계정 로그인 & Cloud Firestore 동기화**: 모든 페이지(`index.html`, `quiz.html`, `campus3d.html`)에서 Google 계정을 필수로 로그인합니다. 공유 보드는 `sharedBoards/family`에 저장되어 로그인한 사용자들이 실시간(`onSnapshot`)으로 함께 공유하고, 영어 단어 퀴즈와 3D 캠퍼스 RPG 기록은 로그인한 Google 계정(`users/{uid}/apps/*`)별로 분리 저장됩니다. 기존 Google Sheets 보드와 브라우저 `localStorage` 기록의 1회 이관도 지원합니다. 연동 절차는 [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md)를 참고하세요.
+- **Google 계정 로그인 & Cloud Firestore 동기화**: 모든 페이지(`index.html`, `quiz.html`, `english.html`, `math.html`, `campus3d.html`)에서 Google 계정을 필수로 로그인합니다. 공유 보드는 `sharedBoards/family`에 저장되어 로그인한 사용자들이 실시간(`onSnapshot`)으로 함께 공유하고, 영어 단어 퀴즈와 3D 캠퍼스 RPG 기록은 로그인한 Google 계정(`users/{uid}/apps/*`)별로 분리 저장됩니다. 기존 Google Sheets 보드와 브라우저 `localStorage` 기록의 1회 이관도 지원합니다. 연동 절차는 [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md)를 참고하세요.
 
 ## 파일 구조
 
@@ -32,6 +34,8 @@
 ├── campus3d.css                  # 3D 캠퍼스 HUD·모바일 컨트롤·게임 UI 스타일
 ├── quiz.html                     # 영어 단어 배틀 페이지 마크업(공유 보드에서 링크로 이동)
 ├── quiz.css                      # 다크 아레나 HUD·HP·타이머·콤보·타격 연출·결과 화면 스타일
+├── english.html                  # 영어 오답 메타인지 분석 시스템 페이지 마크업(공유 보드에서 링크로 이동)
+├── math.html                     # 수학 오답 메타인지 분석 시스템 페이지 마크업(공유 보드에서 링크로 이동)
 ├── server.js                     # 로컬 정적 파일 개발 서버
 ├── firebase.json                 # Firebase Firestore 규칙 설정(정적 배포 제외)
 ├── firestore.rules               # Cloud Firestore 보안 규칙(정적 배포 제외)
@@ -61,15 +65,20 @@
 │   │   ├── ui/
 │   │   ├── selftest.js
 │   │   └── main.js
-│   └── quiz/                     # 영어 단어 퀴즈 데이터·진행 상태·배틀 규칙·렌더링 모듈
-│       ├── data.js               # 단어 10개 × 3유형(빈칸/유의어/반의어) 문제·해설 데이터
-│       ├── battle.js             # 집중력·콤보·스코어 규칙, 최고 기록·진행 판 저장
-│       ├── battleTimer.js        # 문제당 카운트다운(일시정지·재개·만료)
-│       ├── quizStore.js          # 문항별 정답/시간 초과 기록·복습 목록·모드
-│       ├── lifetime.js           # 지워지지 않는 누적 오답(문항별 횟수)·취약 단어 집계
-│       ├── quizView.js           # 아레나 HUD·문제 카드·해설·결과 화면 렌더링
-│       ├── selftest.js           # `?selftest=1` 규칙·저장·화면 자기 점검
-│       └── main.js               # 이벤트·타이머·타격 연출 연결
+│   ├── quiz/                     # 영어 단어 퀴즈 데이터·진행 상태·배틀 규칙·렌더링 모듈
+│   │   ├── data.js               # 단어 10개 × 3유형(빈칸/유의어/반의어) 문제·해설 데이터
+│   │   ├── battle.js             # 집중력·콤보·스코어 규칙, 최고 기록·진행 판 저장
+│   │   ├── battleTimer.js        # 문제당 카운트다운(일시정지·재개·만료)
+│   │   ├── quizStore.js          # 문항별 정답/시간 초과 기록·복습 목록·모드
+│   │   ├── lifetime.js           # 지워지지 않는 누적 오답(문항별 횟수)·취약 단어 집계
+│   │   ├── quizView.js           # 아레나 HUD·문제 카드·해설·결과 화면 렌더링
+│   │   ├── selftest.js           # `?selftest=1` 규칙·저장·화면 자기 점검
+│   │   └── main.js               # 이벤트·타이머·타격 연출 연결
+│   ├── english/                  # 영어 오답 메타인지 분석 시스템 로직·초기 DB 시드·Google Sheets JSONP 연동
+│   │   ├── main.js
+│   │   └── seedRecords.js
+│   └── math/                     # 수학 오답 메타인지 분석 시스템 로직·Google Sheets JSONP 연동
+│       └── main.js
 ├── docs/
 │   ├── dimigo_ebiz_2027_guide.md # 내장 Markdown 가이드 문서
 │   ├── FIREBASE_SETUP.md         # Firebase Auth · Cloud Firestore 연동 가이드
