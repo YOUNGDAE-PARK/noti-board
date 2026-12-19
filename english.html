@@ -72,10 +72,6 @@
           <svg id="quickSyncIcon" class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.64 18.36A9 9 0 0018.36 5.64L20 7M4 17l1.64 1.36" /></svg>
           <span class="hidden sm:inline">새로고침</span>
         </button>
-        <button id="openSyncModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-[#003764] hover:bg-[#002849] text-white transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2 1 3 3 3h10c2 0 3-1 3-3V7M4 7c0-2 1-3 3-3h10c2 0 3 1 3 3M4 7h16M9 11h6M9 15h4" /></svg>
-          <span>시트 연동</span>
-        </button>
       </div>
     </div>
 
@@ -91,32 +87,30 @@
 
     <!-- TAB 1: Dashboard -->
     <section id="tab-dashboard" class="tab-panel space-y-6">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <button type="button" id="kpiTotalCard" class="w-full text-left bg-white rounded-md p-5 border border-slate-300 hover:border-[#003764] hover:shadow-sm transition cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#003764]/30">
-          <div class="flex items-center justify-between gap-2">
-            <p class="text-xs font-semibold text-slate-500 group-hover:text-[#003764] transition">총 누적 오답</p>
-            <span class="text-[11px] font-semibold text-[#003764]">목록 보기 →</span>
+      <div class="grid grid-cols-3 gap-2 sm:gap-4">
+        <button type="button" id="kpiTotalCard" class="w-full text-left bg-white rounded-md p-3 sm:p-5 border border-slate-300 hover:border-[#003764] hover:shadow-sm transition cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#003764]/30">
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-[11px] sm:text-xs font-semibold text-slate-500 group-hover:text-[#003764] transition truncate">전체 오답</p>
+            <span class="text-xs font-bold text-slate-400 group-hover:text-[#003764] shrink-0" aria-hidden="true">›</span>
           </div>
-          <p id="kpiTotal" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
-          <p class="text-[11px] text-slate-500 mt-1">중복 제거 기준 · 저장시간 최신순</p>
+          <p id="kpiTotal" class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums truncate">0건</p>
+          <p class="text-[11px] text-slate-500 mt-1 truncate">최신순 보기</p>
         </button>
-        <div class="bg-white rounded-md p-5 border border-slate-300">
-          <p class="text-xs font-semibold text-slate-500">재풀이 완료율</p>
-          <p id="kpiResolvedRate" class="text-2xl sm:text-3xl font-extrabold text-[#003764] mt-1 tabular-nums">0%</p>
-          <p id="kpiResolvedCount" class="text-[11px] text-slate-500 mt-1">0 / 0 완료</p>
-        </div>
-        <div class="bg-white rounded-md p-5 border border-slate-300">
-          <p class="text-xs font-semibold text-slate-500">최다 취약 유형</p>
-          <p id="kpiTopType" class="text-lg sm:text-xl font-bold text-slate-900 mt-2 truncate">-</p>
-          <p id="kpiTopTypeCount" class="text-[11px] text-slate-500 mt-1">0건 누적</p>
-        </div>
-        <button type="button" id="kpiIllusionCard" class="w-full text-left bg-white rounded-md p-5 border border-slate-300 border-l-4 border-l-[#b91c1c] hover:border-[#b91c1c] hover:shadow-sm transition cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#b91c1c]/30">
-          <div class="flex items-center justify-between gap-2">
-            <p class="text-xs font-semibold text-slate-500 group-hover:text-[#b91c1c] transition">안다고 착각한 오답</p>
-            <span class="text-[11px] font-semibold text-[#b91c1c]">목록 보기 →</span>
+        <button type="button" id="kpiResolvedCard" class="w-full text-left bg-white rounded-md p-3 sm:p-5 border border-slate-300 hover:border-[#003764] hover:shadow-sm transition cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#003764]/30">
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-[11px] sm:text-xs font-semibold text-slate-500 group-hover:text-[#003764] transition truncate">재풀이 완료</p>
+            <span class="text-xs font-bold text-slate-400 group-hover:text-[#003764] shrink-0" aria-hidden="true">›</span>
           </div>
-          <p id="kpiOverconfidence" class="text-2xl sm:text-3xl font-extrabold text-[#b91c1c] mt-1 tabular-nums">0%</p>
-          <p id="kpiOverconfidenceSub" class="text-[11px] text-slate-500 mt-1">자신 있었는데 틀림 (확신 '상')</p>
+          <p id="kpiResolvedRate" class="text-lg sm:text-2xl font-extrabold text-[#003764] mt-1 tabular-nums truncate">0%</p>
+          <p id="kpiResolvedCount" class="text-[11px] text-slate-500 mt-1 truncate">0 / 0 완료</p>
+        </button>
+        <button type="button" id="kpiTopTypeCard" class="w-full text-left bg-white rounded-md p-3 sm:p-5 border border-slate-300 hover:border-[#003764] hover:shadow-sm transition cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#003764]/30">
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-[11px] sm:text-xs font-semibold text-slate-500 group-hover:text-[#003764] transition truncate">최다 취약 유형</p>
+            <span class="text-xs font-bold text-slate-400 group-hover:text-[#003764] shrink-0" aria-hidden="true">›</span>
+          </div>
+          <p id="kpiTopType" class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1 truncate">-</p>
+          <p id="kpiTopTypeCount" class="text-[11px] text-slate-500 mt-1 truncate">0건 누적</p>
         </button>
       </div>
 
@@ -129,15 +123,15 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white rounded-md p-6 border border-slate-300">
-          <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
+        <div class="bg-white rounded-md p-4 sm:p-6 border border-slate-300">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 pb-3 mb-4 border-b border-slate-200">
             <h2 class="text-sm font-bold text-slate-900">문제 유형별 오답 분포</h2>
             <span class="text-[11px] text-slate-500">막대 클릭 시 오답 목록 필터 이동</span>
           </div>
           <div id="typeDistContainer" class="space-y-2.5"></div>
         </div>
-        <div class="bg-white rounded-md p-6 border border-slate-300">
-          <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
+        <div class="bg-white rounded-md p-4 sm:p-6 border border-slate-300">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 pb-3 mb-4 border-b border-slate-200">
             <h2 class="text-sm font-bold text-slate-900">오답원인 × 이해 상태 (독해 단계별)</h2>
             <span class="text-[11px] text-slate-500">원인·배지 클릭 시 목록 이동</span>
           </div>
@@ -172,28 +166,9 @@
         <span id="archiveCountBadge" class="px-2.5 py-1 rounded text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 tabular-nums">0건</span>
       </div>
 
-      <div class="bg-white rounded-md p-4 border border-slate-300 flex flex-col md:flex-row gap-3">
-        <input id="searchInput" type="text" placeholder="지문 원문, 핵심어휘·구문, 문항번호, 메모 검색" class="flex-1 px-3 py-2 rounded border border-slate-300 text-sm focus:outline-none focus:border-[#003764]" />
-        <select id="filterType" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
-          <option value="ALL">전체 유형</option>
-        </select>
-        <select id="filterCause" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
-          <option value="ALL">전체 오답원인</option>
-        </select>
-        <select id="filterConfidence" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
-          <option value="ALL">전체 이해 상태</option>
-          <option value="상">안다고 착각 (확신 상)</option>
-          <option value="중">헷갈리다 틀림 (확신 중)</option>
-          <option value="하">아예 몰라서 틀림 (확신 하)</option>
-        </select>
-        <select id="filterDifficulty" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
-          <option value="ALL">전체 난이도</option>
-        </select>
-        <select id="filterResolve" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
-          <option value="ALL">전체 상태</option>
-          <option value="미완료">미완료</option>
-          <option value="완료">완료</option>
-        </select>
+      <div class="bg-white rounded-md p-3 border border-slate-300 space-y-2">
+        <input id="searchInput" type="text" placeholder="지문 원문, 핵심어휘·구문, 문항번호, 메모 검색" class="w-full px-3 py-2 rounded border border-slate-300 text-base sm:text-sm focus:outline-none focus:border-[#003764]" />
+        <div id="activeFilterChips" class="hidden flex flex-wrap items-center gap-1.5"></div>
       </div>
 
       <div id="archiveList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -329,7 +304,7 @@
             </div>
             <div>
               <p class="font-bold text-slate-700 mb-1.5">2. 풀이 확장</p>
-              <div class="grid grid-cols-3 gap-2">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <button type="button" data-ai-mode="textbook" class="ai-coach-btn px-2.5 py-2 rounded border border-slate-300 bg-white hover:bg-slate-100 hover:border-[#003764] font-semibold text-slate-800 text-left transition">논리 정석 풀이</button>
                 <button type="button" data-ai-mode="pro" class="ai-coach-btn px-2.5 py-2 rounded border border-slate-300 bg-white hover:bg-slate-100 hover:border-[#003764] font-semibold text-slate-800 text-left transition">실전 소거법</button>
                 <button type="button" data-ai-mode="compare" class="ai-coach-btn px-2.5 py-2 rounded border border-slate-300 bg-white hover:bg-slate-100 hover:border-[#003764] font-semibold text-slate-800 text-left transition">유형 트리거</button>
@@ -398,42 +373,12 @@
     </div>
   </aside>
 
-  <!-- Sync & Settings Modal -->
-  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="bg-white rounded-md border border-slate-300 max-w-xl w-full shadow-2xl overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-300 flex items-center justify-between bg-slate-50">
-        <h2 class="text-sm font-bold text-slate-900">구글 시트 연동 및 환경 설정</h2>
-        <button id="closeSyncModalBtn" type="button" class="px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded">닫기</button>
-      </div>
-      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-sm">
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Google Sheets URL 또는 ID</label>
-          <input id="sheetUrlInput" type="text" class="w-full px-3 py-2 rounded border border-slate-300 text-xs focus:outline-none focus:border-[#003764]" placeholder="https://docs.google.com/spreadsheets/d/..." />
-          <p class="text-[11px] text-slate-500 mt-1">링크가 있는 모든 사용자에게 보기 권한이 있는 시트를 JSONP로 자동 불러옵니다.</p>
-        </div>
-        <div class="p-3 rounded bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
-          코칭 및 유사 변형문제 출제 가이드는 <strong>오프라인 템플릿 모드</strong>로 동작합니다. 웹에서 변경한 재풀이 완료 상태와 삭제 기록은 현재 브라우저에 저장되어 새로고침 후에도 유지됩니다.
-        </div>
-        <div class="pt-1 flex flex-wrap gap-2">
-          <button id="saveAndSyncBtn" type="button" class="px-4 py-2 rounded bg-[#003764] hover:bg-[#002849] text-white text-xs font-semibold">저장 및 즉시 불러오기</button>
-          <button id="exportCsvBtn" type="button" class="px-4 py-2 rounded bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold">CSV 내보내기</button>
-          <button id="resetLocalOverridesBtn" type="button" class="px-4 py-2 rounded bg-white hover:bg-red-50 text-[#b91c1c] border border-red-200 text-xs font-semibold">로컬 변경 초기화</button>
-        </div>
-        <div class="pt-3 border-t border-slate-200">
-          <label class="block text-xs font-bold text-slate-700 mb-1">구글 시트 데이터 직접 붙여넣기 (TSV, A~R열)</label>
-          <textarea id="pasteTsvInput" rows="3" class="w-full px-3 py-2 rounded border border-slate-300 text-xs focus:outline-none focus:border-[#003764]" placeholder="시트 행을 복사하여 붙여넣으세요."></textarea>
-          <button id="importPasteBtn" type="button" class="mt-2 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">붙여넣은 행 추가</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Photo Viewer Modal -->
   <div id="photoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/80 p-4">
     <div class="bg-white rounded-md border border-slate-300 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-4 py-3 border-b border-slate-300 flex items-center justify-between bg-slate-50">
-        <h3 id="photoModalTitle" class="text-sm font-bold text-slate-900 truncate">원본 사진 뷰어</h3>
-        <div class="flex items-center gap-2">
+      <div class="px-4 py-3 border-b border-slate-300 flex items-center justify-between gap-2 bg-slate-50">
+        <h3 id="photoModalTitle" class="text-sm font-bold text-slate-900 truncate min-w-0">원본 사진 뷰어</h3>
+        <div class="flex items-center gap-2 shrink-0">
           <button id="photoRotateBtn" type="button" class="px-2.5 py-1 rounded border border-slate-300 text-xs font-semibold hover:bg-slate-200">회전</button>
           <a id="photoDriveLink" href="#" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-[#003764] text-white text-xs font-semibold hover:bg-[#002849]">드라이브 열기</a>
           <button id="closePhotoModalBtn" type="button" class="px-2.5 py-1 rounded border border-slate-300 text-xs font-semibold hover:bg-slate-200">닫기</button>

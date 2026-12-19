@@ -1,6 +1,52 @@
-import { getFirebaseServices, upsertUserProfile } from './client.js';
+import {
+  clearProfileSyncFlag,
+  getFirebaseAuthServices,
+  getFirebaseServices,
+  upsertUserProfile,
+} from './client.js';
 import { isFirebaseConfigured, isLocalSelftest } from './config.js';
 import { escapeHtml } from '../board/utils.js';
+
+const AUTH_HINT_KEY = 'noti_auth_signed_in_hint_v1';
+const REDIRECT_PENDING_KEY = 'noti_auth_redirect_pending_v1';
+
+function hasSignedInHint() {
+  try {
+    return localStorage.getItem(AUTH_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSignedInHint(flag) {
+  try {
+    if (flag) {
+      localStorage.setItem(AUTH_HINT_KEY, '1');
+    } else {
+      localStorage.removeItem(AUTH_HINT_KEY);
+    }
+  } catch {
+    // 저장소 제한 환경 무시
+  }
+}
+
+function markRedirectPending() {
+  try {
+    sessionStorage.setItem(REDIRECT_PENDING_KEY, '1');
+  } catch {
+    // 저장소 제한 환경 무시
+  }
+}
+
+function consumeRedirectPending() {
+  try {
+    const pending = sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+    if (pending) sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+    return pending;
+  } catch {
+    return false;
+  }
+}
 
 const GOOGLE_G_SVG = `
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -115,6 +161,7 @@ export async function requireGoogleAuth({
   theme = 'light',
   appTitle = '윤하네 공유 보드',
   appSubtitle = '',
+  requireFirestore = true,
 } = {}) {
   if (isLocalSelftest()) {
     return {
@@ -125,26 +172,62 @@ export async function requireGoogleAuth({
     };
   }
 
-  const overlay = createGateOverlay(theme);
-  renderLoadingGate(overlay, appTitle);
+  let overlay = null;
+  let loadingTimer = null;
+
+  const ensureOverlay = () => {
+    if (!overlay) {
+      overlay = createGateOverlay(theme);
+    }
+    return overlay;
+  };
+
+  const clearLoadingTimer = () => {
+    if (loadingTimer !== null) {
+      clearTimeout(loadingTimer);
+      loadingTimer = null;
+    }
+  };
+
+  const removeOverlay = () => {
+    clearLoadingTimer();
+    if (overlay) {
+      overlay.remove();
+      overlay = null;
+    }
+  };
 
   if (!isFirebaseConfigured()) {
-    renderSetupRequiredGate(overlay, appTitle);
+    renderSetupRequiredGate(ensureOverlay(), appTitle);
     return new Promise(() => {});
+  }
+
+  // 기존 로그인 이력이 있는 브라우저에서는 스피너 깜빡임을 줄이기 위해 지연 표시
+  if (hasSignedInHint()) {
+    loadingTimer = setTimeout(() => {
+      loadingTimer = null;
+      renderLoadingGate(ensureOverlay(), appTitle);
+    }, 450);
+  } else {
+    renderLoadingGate(ensureOverlay(), appTitle);
   }
 
   let services;
   try {
-    services = await getFirebaseServices();
+    services = requireFirestore
+      ? await getFirebaseServices()
+      : await getFirebaseAuthServices();
   } catch (err) {
-    renderSignInGate(overlay, {
+    clearLoadingTimer();
+    const targetOverlay = ensureOverlay();
+    renderSignInGate(targetOverlay, {
       appTitle,
       appSubtitle,
       onSignIn: async () => {
         window.location.reload();
       },
     });
-    const errEl = overlay.querySelector('#authGateError');
+    const errEl = targetOverlay.querySelector('#authGateError');
     if (errEl) {
       errEl.textContent = `Firebase 초기화 실패: ${err?.message || err}`;
       errEl.classList.remove('hidden');
@@ -154,11 +237,13 @@ export async function requireGoogleAuth({
 
   const { auth, provider, sdk } = services;
 
-  // 모바일 리다이렉트 복귀 결과 처리
-  try {
-    await sdk.getRedirectResult(auth);
-  } catch (err) {
-    console.warn('Redirect sign-in error:', err);
+  // 모바일 리다이렉트 로그인을 실제로 시작한 복귀 시점에만 결과 처리
+  if (consumeRedirectPending()) {
+    try {
+      await sdk.getRedirectResult(auth);
+    } catch (err) {
+      console.warn('Redirect sign-in error:', err);
+    }
   }
 
   const handleSignIn = async () => {
@@ -169,6 +254,7 @@ export async function requireGoogleAuth({
         err?.code === 'auth/popup-blocked' ||
         err?.code === 'auth/operation-not-supported-in-this-browser'
       ) {
+        markRedirectPending();
         await sdk.signInWithRedirect(auth, provider);
         return;
       }
@@ -180,19 +266,29 @@ export async function requireGoogleAuth({
     let resolved = false;
     sdk.onAuthStateChanged(auth, (user) => {
       if (user) {
+        clearLoadingTimer();
+        setSignedInHint(true);
         if (!resolved) {
           resolved = true;
           upsertUserProfile(services, user);
-          overlay.remove();
+          removeOverlay();
           resolve({
             user,
             services,
             isSelftest: false,
-            signOut: () => sdk.signOut(auth),
+            signOut: async () => {
+              setSignedInHint(false);
+              clearProfileSyncFlag();
+              return sdk.signOut(auth);
+            },
           });
         }
         return;
       }
+
+      clearLoadingTimer();
+      setSignedInHint(false);
+      clearProfileSyncFlag();
 
       if (resolved) {
         // 세션이 만료되거나 다른 탭에서 로그아웃한 경우 화면을 새로고침해 이전 계정 데이터 노출 차단
@@ -200,7 +296,7 @@ export async function requireGoogleAuth({
         return;
       }
 
-      renderSignInGate(overlay, {
+      renderSignInGate(ensureOverlay(), {
         appTitle,
         appSubtitle,
         onSignIn: handleSignIn,

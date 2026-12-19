@@ -3,30 +3,8 @@ import { SEED_RECORDS } from './seedRecords.js';
 
 const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/10dcHOXsHHML9mKpYflklPDeqLa0hObVbfs8hgWiJlAs/edit?usp=drivesdk';
 const STORAGE_KEY_RECORDS = 'eng_meta_records_v2';
-const STORAGE_KEY_SHEET = 'eng_meta_sheet_url_v1';
 const STORAGE_KEY_OVERRIDES = 'eng_meta_overrides_v1';
 const APP_HISTORY_ID = 'english-analysis';
-
-const SHEET_HEADERS = [
-  '날짜',
-  '시험/교재명',
-  '문항번호',
-  '유형',
-  '정답',
-  '내선택',
-  '체감확신도',
-  '오답원인_1차',
-  '오답원인_세부메모',
-  '핵심어휘/구문',
-  '재풀이여부',
-  '지문원문',
-  '선택지',
-  '핵심논리구조',
-  '유사문제_출제포인트',
-  '오답이미지_링크',
-  '난이도',
-  '발문',
-];
 
 const DEFAULT_PROMPTS_BY_TYPE = {
   빈칸추론: '다음 빈칸에 들어갈 말로 가장 적절한 것은?',
@@ -114,6 +92,8 @@ let selectedRecordId = null;
 let photoRotation = 0;
 let drawerPhotoRotation = 0;
 let toastTimer = null;
+let archiveFilters = { type: 'ALL', cause: 'ALL', confidence: 'ALL', difficulty: 'ALL', resolve: 'ALL' };
+let currentTopType = null;
 let currentTab = 'dashboard';
 
 function isDrawerOpen() {
@@ -429,8 +409,7 @@ function gvizTableToRecords(table) {
 }
 
 async function pullFromSheet(showMsg = true) {
-  const url = localStorage.getItem(STORAGE_KEY_SHEET) || DEFAULT_SHEET_URL;
-  const sheetId = extractSheetId(url);
+  const sheetId = extractSheetId(DEFAULT_SHEET_URL);
   if (!sheetId) {
     if (showMsg) showToast('올바른 Google Sheets URL을 입력하세요.');
     return;
@@ -468,37 +447,17 @@ async function pullFromSheet(showMsg = true) {
 
 function resetArchiveFilters() {
   const search = document.getElementById('searchInput');
-  const type = document.getElementById('filterType');
-  const cause = document.getElementById('filterCause');
-  const conf = document.getElementById('filterConfidence');
-  const diff = document.getElementById('filterDifficulty');
-  const res = document.getElementById('filterResolve');
   if (search) search.value = '';
-  if (type) type.value = 'ALL';
-  if (cause) cause.value = 'ALL';
-  if (conf) conf.value = 'ALL';
-  if (diff) diff.value = 'ALL';
-  if (res) res.value = 'ALL';
+  archiveFilters = { type: 'ALL', cause: 'ALL', confidence: 'ALL', difficulty: 'ALL', resolve: 'ALL' };
 }
 
-function drillDownArchive({ type, cause, confidence, difficulty } = {}) {
+function drillDownArchive({ type, cause, confidence, difficulty, resolve } = {}) {
   resetArchiveFilters();
-  if (type) {
-    const sel = document.getElementById('filterType');
-    if (sel) sel.value = type;
-  }
-  if (cause) {
-    const sel = document.getElementById('filterCause');
-    if (sel) sel.value = cause;
-  }
-  if (confidence) {
-    const sel = document.getElementById('filterConfidence');
-    if (sel) sel.value = confidence;
-  }
-  if (difficulty) {
-    const sel = document.getElementById('filterDifficulty');
-    if (sel) sel.value = difficulty;
-  }
+  if (type) archiveFilters.type = type;
+  if (cause) archiveFilters.cause = cause;
+  if (confidence) archiveFilters.confidence = confidence;
+  if (difficulty) archiveFilters.difficulty = difficulty;
+  if (resolve) archiveFilters.resolve = resolve;
   switchTab('archive');
   renderArchive();
 }
@@ -731,7 +690,6 @@ function renderDashboard() {
 
   const confCounts = { 상: 0, 중: 0, 하: 0 };
   const highConfRecords = records.filter((r) => r.체감확신도 === '상');
-  const overRate = total ? Math.round((highConfRecords.length / total) * 100) : 0;
   const highConfCauseMap = {};
   highConfRecords.forEach((r) => {
     const c = canonicalizeCause(r.오답원인_1차);
@@ -755,19 +713,12 @@ function renderDashboard() {
   });
 
   const topTypeEntry = Object.entries(typeMap).sort((a, b) => b[1] - a[1])[0];
-  document.getElementById('kpiTotal').textContent = String(total);
+  currentTopType = topTypeEntry ? topTypeEntry[0] : null;
+  document.getElementById('kpiTotal').textContent = `${total}건`;
   document.getElementById('kpiResolvedRate').textContent = `${rate}%`;
   document.getElementById('kpiResolvedCount').textContent = `${doneCount} / ${total} 완료`;
   document.getElementById('kpiTopType').textContent = topTypeEntry ? topTypeEntry[0] : '-';
   document.getElementById('kpiTopTypeCount').textContent = topTypeEntry ? `${topTypeEntry[1]}건 누적` : '0건 누적';
-  document.getElementById('kpiOverconfidence').textContent = `${overRate}%`;
-  const subEl = document.getElementById('kpiOverconfidenceSub');
-  if (subEl) {
-    subEl.textContent =
-      highConfRecords.length > 0 && topHighConfCause
-        ? `확신 '상' ${highConfRecords.length}건 · 주원인: ${topHighConfCause[0]}`
-        : "자신 있었는데 틀림 (확신 '상')";
-  }
 
   renderMetaZoneStrip(confCounts, total);
   renderBars('typeDistContainer', typeMap, 'bg-[#003764]', {
@@ -780,7 +731,7 @@ function renderDashboard() {
   const topCauseEntry = Object.entries(causeMap).sort((a, b) => b[1] - a[1])[0];
   const diagEl = document.getElementById('diagnosisSummaryText');
   if (total === 0) {
-    diagEl.textContent = '누적된 오답 데이터가 없습니다. 상단 시트 연동 버튼으로 데이터를 불러오세요.';
+    diagEl.textContent = '누적된 오답 데이터가 없습니다. 상단 새로고침 버튼으로 데이터를 불러오세요.';
   } else {
     const sampleNote = total < 5 ? `(초기 표본 ${total}건 기준 잠정 진단) ` : '';
     const action = ENG_CAUSE_META[topCauseEntry[0]]?.action || '지문 근거 문장에 표시하며 재풀이를 진행하세요.';
@@ -792,57 +743,64 @@ function renderDashboard() {
   }
 }
 
-function populateFilters() {
-  const typeSet = new Set();
-  const causeSet = new Set();
-  const diffSet = new Set();
-  records.forEach((r) => {
-    if (r.유형) typeSet.add(r.유형);
-    const c = canonicalizeCause(r.오답원인_1차);
-    if (c) causeSet.add(c);
-    const d = normalizeDifficulty(r.난이도);
-    if (d) diffSet.add(d);
+function renderActiveFilterChips() {
+  const wrap = document.getElementById('activeFilterChips');
+  if (!wrap) return;
+  const chips = [];
+  if (archiveFilters.type !== 'ALL') {
+    chips.push({ key: 'type', label: `유형: ${archiveFilters.type}` });
+  }
+  if (archiveFilters.cause !== 'ALL') {
+    chips.push({ key: 'cause', label: `오답원인: ${archiveFilters.cause}` });
+  }
+  if (archiveFilters.confidence !== 'ALL') {
+    chips.push({ key: 'confidence', label: `이해 상태: ${confidenceLabel(archiveFilters.confidence)}` });
+  }
+  if (archiveFilters.difficulty !== 'ALL') {
+    chips.push({ key: 'difficulty', label: `난이도: ${archiveFilters.difficulty}` });
+  }
+  if (archiveFilters.resolve !== 'ALL') {
+    chips.push({ key: 'resolve', label: `재풀이: ${archiveFilters.resolve}` });
+  }
+
+  if (chips.length === 0) {
+    wrap.innerHTML = '';
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = '';
+  chips.forEach((chip) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#003764]/10 text-[#003764] border border-[#003764]/25 hover:bg-[#003764]/20 transition';
+    btn.textContent = `${chip.label} ×`;
+    btn.addEventListener('click', () => {
+      archiveFilters[chip.key] = 'ALL';
+      renderArchive();
+    });
+    wrap.appendChild(btn);
   });
 
-  const typeSel = document.getElementById('filterType');
-  const prevT = typeSel.value;
-  typeSel.innerHTML =
-    '<option value="ALL">전체 유형</option>' +
-    Array.from(typeSet)
-      .map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
-      .join('');
-  if (Array.from(typeSet).includes(prevT)) typeSel.value = prevT;
-
-  const causeSel = document.getElementById('filterCause');
-  const prevC = causeSel.value;
-  causeSel.innerHTML =
-    '<option value="ALL">전체 오답원인</option>' +
-    Array.from(causeSet)
-      .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
-      .join('');
-  if (Array.from(causeSet).includes(prevC)) causeSel.value = prevC;
-
-  const diffSel = document.getElementById('filterDifficulty');
-  if (diffSel) {
-    const prevD = diffSel.value;
-    const orderedDiffs = [
-      ...DIFFICULTY_ORDER.filter((d) => diffSet.has(d)),
-      ...Array.from(diffSet).filter((d) => !DIFFICULTY_ORDER.includes(d)),
-    ];
-    diffSel.innerHTML =
-      '<option value="ALL">전체 난이도</option>' +
-      orderedDiffs.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
-    if (orderedDiffs.includes(prevD)) diffSel.value = prevD;
-  }
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 hover:underline';
+  resetBtn.textContent = '전체 보기';
+  resetBtn.addEventListener('click', () => {
+    resetArchiveFilters();
+    renderArchive();
+  });
+  wrap.appendChild(resetBtn);
 }
 
 function renderArchive() {
-  const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-  const ft = document.getElementById('filterType').value;
-  const fc = document.getElementById('filterCause').value;
-  const fconf = document.getElementById('filterConfidence')?.value || 'ALL';
-  const fd = document.getElementById('filterDifficulty')?.value || 'ALL';
-  const fr = document.getElementById('filterResolve').value;
+  renderActiveFilterChips();
+  const q = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+  const ft = archiveFilters.type;
+  const fc = archiveFilters.cause;
+  const fconf = archiveFilters.confidence;
+  const fd = archiveFilters.difficulty;
 
   const filtered = sortRecordsBySavedDesc(
     records.filter((r) => {
@@ -850,7 +808,7 @@ function renderArchive() {
       if (fc !== 'ALL' && canonicalizeCause(r.오답원인_1차) !== fc) return false;
       if (fconf !== 'ALL' && (r.체감확신도 || '') !== fconf) return false;
       if (fd !== 'ALL' && normalizeDifficulty(r.난이도) !== fd) return false;
-      if (fr !== 'ALL' && (r.재풀이여부 || '미완료') !== fr) return false;
+      if (archiveFilters.resolve !== 'ALL' && (r.재풀이여부 || '미완료') !== archiveFilters.resolve) return false;
       if (q) {
         const hay = `${r.지문원문} ${r['핵심어휘/구문']} ${r.오답원인_세부메모} ${r.핵심논리구조} ${r.문항번호} ${r['시험/교재명']} ${r.유형} ${r.난이도 || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1053,36 +1011,6 @@ function closeDrawer({ fromPopstate = false } = {}) {
   document.getElementById('detailDrawer').classList.add('translate-x-full');
 }
 
-function openSyncModal({ pushHistory = true } = {}) {
-  document.getElementById('sheetUrlInput').value = localStorage.getItem(STORAGE_KEY_SHEET) || DEFAULT_SHEET_URL;
-  const modal = document.getElementById('syncModal');
-  if (!modal) return;
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
-  if (pushHistory && history.state?.modal !== 'sync') {
-    history.pushState(
-      buildHistoryState({
-        tab: currentTab,
-        prevTab: history.state?.prevTab || null,
-        drawerId: isDrawerOpen() ? selectedRecordId : null,
-        modal: 'sync',
-      }),
-      ''
-    );
-  }
-}
-
-function closeSyncModal({ fromPopstate = false } = {}) {
-  if (!fromPopstate && history.state?.app === APP_HISTORY_ID && history.state?.modal === 'sync') {
-    history.back();
-    return;
-  }
-  const modal = document.getElementById('syncModal');
-  if (!modal) return;
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
-}
-
 function closePhotoModal({ fromPopstate = false } = {}) {
   if (!fromPopstate && history.state?.app === APP_HISTORY_ID && history.state?.modal === 'photo') {
     history.back();
@@ -1168,7 +1096,6 @@ function switchTab(tabName, { pushHistory = true, replaceHistory = false } = {})
 }
 
 function renderAll() {
-  populateFilters();
   renderDashboard();
   renderArchive();
   renderTrainerSelect();
@@ -1183,8 +1110,12 @@ function bindEvents() {
     switchTab('archive');
     renderArchive();
   });
-  document.getElementById('kpiIllusionCard')?.addEventListener('click', () => {
-    drillDownArchive({ confidence: '상' });
+  document.getElementById('kpiResolvedCard')?.addEventListener('click', () => {
+    const hasPending = records.some((r) => (r.재풀이여부 || '미완료') !== '완료');
+    drillDownArchive({ resolve: hasPending ? '미완료' : '완료' });
+  });
+  document.getElementById('kpiTopTypeCard')?.addEventListener('click', () => {
+    if (currentTopType) drillDownArchive({ type: currentTopType });
   });
   document.getElementById('goToArchiveBtn')?.addEventListener('click', () => {
     resetArchiveFilters();
@@ -1205,73 +1136,7 @@ function bindEvents() {
   });
   document.getElementById('quickSyncBtn')?.addEventListener('click', () => pullFromSheet(true));
 
-  document.getElementById('openSyncModalBtn')?.addEventListener('click', () => openSyncModal());
-  document.getElementById('closeSyncModalBtn')?.addEventListener('click', closeSyncModal);
-  document.getElementById('syncModal')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeSyncModal();
-  });
-
-  document.getElementById('saveAndSyncBtn')?.addEventListener('click', () => {
-    const url = document.getElementById('sheetUrlInput').value.trim();
-    if (url) localStorage.setItem(STORAGE_KEY_SHEET, url);
-    closeSyncModal();
-    pullFromSheet(true);
-  });
-
-  document.getElementById('resetLocalOverridesBtn')?.addEventListener('click', () => {
-    saveOverrides({ resolved: {}, deleted: {} });
-    records = applyLocalOverrides(rawBaseRecords);
-    renderAll();
-    closeSyncModal();
-    showToast('로컬 재풀이/삭제 변경사항을 초기화했습니다.');
-  });
-
-  document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
-    const csv = [
-      SHEET_HEADERS.join(','),
-      ...records.map((r) => SHEET_HEADERS.map((h) => `"${String(r[h] || '').replace(/"/g, '""')}"`).join(',')),
-    ].join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '영어_오답_누적DB.csv';
-    a.click();
-  });
-
-  document.getElementById('importPasteBtn')?.addEventListener('click', () => {
-    const text = (document.getElementById('pasteTsvInput').value || '').trim();
-    if (!text) return;
-    const maxOrder = rawBaseRecords.reduce((m, r) => Math.max(m, Number.isFinite(r._savedOrder) ? r._savedOrder : -1), -1);
-    const now = Date.now();
-    const added = text
-      .split('\n')
-      .map((line, i) => {
-        const cols = line.split('\t');
-        const obj = {
-          id: `paste-eng-${now}-${i}`,
-          _savedOrder: maxOrder + 1 + i,
-          _savedAt: now + i,
-        };
-        SHEET_HEADERS.forEach((h, ci) => {
-          obj[h] = (cols[ci] || '').trim();
-        });
-        return obj;
-      })
-      .filter((r) => r.날짜 && r.날짜 !== '날짜');
-    if (added.length > 0) {
-      rawBaseRecords = dedupeRecords([...rawBaseRecords, ...added]);
-      records = applyLocalOverrides(rawBaseRecords);
-      saveLocal();
-      renderAll();
-      document.getElementById('pasteTsvInput').value = '';
-      showToast(`${added.length}건을 추가했습니다.`);
-    }
-  });
-
-  ['searchInput', 'filterType', 'filterCause', 'filterConfidence', 'filterDifficulty', 'filterResolve'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('input', renderArchive);
-    document.getElementById(id)?.addEventListener('change', renderArchive);
-  });
+  document.getElementById('searchInput')?.addEventListener('input', renderArchive);
 
   document.getElementById('closeDrawerBtn')?.addEventListener('click', closeDrawer);
   document.getElementById('detailDrawerOverlay')?.addEventListener('click', closeDrawer);
@@ -1299,7 +1164,7 @@ function bindEvents() {
     records = applyLocalOverrides(rawBaseRecords);
     closeDrawer();
     renderAll();
-    showToast('선택한 기록을 숨겼습니다. (시트 연동 > 로컬 변경 초기화로 복구 가능)');
+    showToast('선택한 기록을 숨겼습니다.');
   });
 
   document.querySelectorAll('.drawer-tab').forEach((btn) => {
@@ -1394,8 +1259,6 @@ function bindEvents() {
     if (e.key !== 'Escape') return;
     if (isModalOpen('photoModal')) {
       closePhotoModal();
-    } else if (isModalOpen('syncModal')) {
-      closeSyncModal();
     } else if (isDrawerOpen()) {
       closeDrawer();
     }
@@ -1405,13 +1268,11 @@ function bindEvents() {
     const st = e.state;
     if (!st || st.app !== APP_HISTORY_ID) {
       closePhotoModal({ fromPopstate: true });
-      closeSyncModal({ fromPopstate: true });
       closeDrawer({ fromPopstate: true });
       return;
     }
 
     if (st.modal !== 'photo') closePhotoModal({ fromPopstate: true });
-    if (st.modal !== 'sync') closeSyncModal({ fromPopstate: true });
 
     if (st.tab && st.tab !== currentTab) {
       switchTab(st.tab, { pushHistory: false });
@@ -1423,9 +1284,7 @@ function bindEvents() {
       closeDrawer({ fromPopstate: true });
     }
 
-    if (st.modal === 'sync') {
-      openSyncModal({ pushHistory: false });
-    } else if (st.modal === 'photo' && st.drawerId) {
+    if (st.modal === 'photo' && st.drawerId) {
       const target = records.find((item) => item.id === st.drawerId);
       if (target) openPhotoModal(target, { pushHistory: false });
     }
@@ -1437,6 +1296,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     theme: 'light',
     appTitle: '영어 오답 메타인지 분석 시스템',
     appSubtitle: 'Google 계정으로 로그인하여 영어 오답 누적 기록부를 확인하고 관리합니다.',
+    requireFirestore: false,
   });
 
   loadLocal();

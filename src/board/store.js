@@ -5,7 +5,7 @@ import {
   SEED_DOC_IDS,
   STORAGE_KEY,
 } from './defaultData.js';
-import { PAYOUTS_LOG_KEY } from './routines.js';
+import { DATE_KEY_RE, PAYOUTS_LOG_KEY, RESET_DATE_LOG_KEY } from './routines.js';
 import { formatDate } from './utils.js';
 
 function mergeSeedDocs(targetState) {
@@ -248,6 +248,23 @@ export function createBoardStore({ boardSync = null } = {}) {
         (entry) => String(entry?.id || '') !== String(id || '')
       );
       store.saveState(true);
+    },
+
+    resetRoutinePoints(resetDateStr) {
+      const candidate = String(resetDateStr || '').trim();
+      const targetDate = DATE_KEY_RE.test(candidate) ? candidate : formatDate(new Date());
+      if (!store.state.routineLogs || typeof store.state.routineLogs !== 'object') {
+        store.state.routineLogs = {};
+      }
+      store.state.routineLogs[RESET_DATE_LOG_KEY] = targetDate;
+      for (const key of Object.keys(store.state.routineLogs)) {
+        if (DATE_KEY_RE.test(key) && key >= targetDate) {
+          delete store.state.routineLogs[key];
+        }
+      }
+      store.state.routineLogs[PAYOUTS_LOG_KEY] = [];
+      store.saveState(true);
+      return targetDate;
     },
 
     async pushToRemote() {

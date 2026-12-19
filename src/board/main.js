@@ -10,6 +10,7 @@ import {
   openRoutineLedgerModal,
   openSettingsModal,
   submitSettingsForm,
+  updateRoutineResetStatus,
 } from './modals.js';
 import {
   renderAll,
@@ -25,7 +26,7 @@ import {
   registerSyncStatusHook,
   setSyncStatus,
 } from './store.js';
-import { shiftDateString } from './utils.js';
+import { formatDate, shiftDateString } from './utils.js';
 import { mountAccountBar, requireGoogleAuth } from '../firebase/authGate.js';
 import { createBoardSync } from '../firebase/boardSync.js';
 
@@ -172,6 +173,25 @@ function bindNavigationAndModals(store, { defaultAuthor = '' } = {}) {
         }),
     });
   });
+
+  const resetRoutineBtn = document.getElementById('resetRoutinePointsBtn');
+  if (resetRoutineBtn) {
+    resetRoutineBtn.addEventListener('click', () => {
+      const targetDate = document.getElementById('routineResetDateInput')?.value || formatDate(new Date());
+      if (
+        !confirm(
+          `${targetDate} 기준으로 데일리 루틴 누적을 0으로 리셋할까요?\n기준일 이전 기록은 제외되고, ${targetDate}부터 새로 누적됩니다.`
+        )
+      ) {
+        return;
+      }
+      const appliedDate = store.resetRoutinePoints(targetDate);
+      store.ui.routineDateStr = appliedDate;
+      updateRoutineResetStatus(store);
+      renderAll(store);
+      alert(`${appliedDate} 기준으로 데일리 루틴 누적이 0으로 리셋되었습니다.`);
+    });
+  }
 
   document.getElementById('resetDefaultBtn').addEventListener('click', () => {
     if (!confirm('모든 추가/수정 내역을 초기 기본 데이터로 되돌릴까요?')) return;

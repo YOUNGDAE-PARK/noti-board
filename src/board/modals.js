@@ -7,6 +7,7 @@ import {
   ROUTINE_POINT_UNIT,
   computeRoutineStats,
   formatWon,
+  getRoutineResetDate,
 } from './routines.js';
 import { setSyncStatus } from './store.js';
 import { ICONS, escapeHtml, formatDate, toGooglePreviewUrl } from './utils.js';
@@ -256,10 +257,22 @@ export function openMemoModal({ store, memo = null, onSaved, defaultAuthor = '' 
   });
 }
 
+export function updateRoutineResetStatus(store) {
+  const statusEl = document.getElementById('routineResetStatus');
+  if (!statusEl) return;
+  const resetDate = getRoutineResetDate(store.state.routineLogs);
+  statusEl.textContent = resetDate
+    ? `현재 누적 기준일: ${resetDate}부터 집계 중`
+    : '전체 기간 집계 중';
+}
+
 export function openSettingsModal(store) {
   document.getElementById('enableLockCheckbox').checked = store.state.settings.lockEnabled;
   document.getElementById('newPinInput').value = '';
   document.getElementById('routineItemsInput').value = (store.state.routines || []).join(', ');
+  const resetDateInput = document.getElementById('routineResetDateInput');
+  if (resetDateInput) resetDateInput.value = formatDate(new Date());
+  updateRoutineResetStatus(store);
   document.getElementById('syncUrlInput').value = store.state.settings.syncUrl || '';
   document.getElementById('driveFolderInput').value = store.state.settings.driveFolderUrl;
   document.getElementById('settingsModal').classList.remove('hidden');
@@ -368,7 +381,12 @@ function renderRoutineLedgerBody(container, store, { onChanged, onJumpDate } = {
         .join('')
     : '<div class="empty-state">완료된 루틴 기록이 없습니다</div>';
 
+  const resetBannerHtml = stats.resetDate
+    ? `<div class="routine-reset-banner">누적 기준일: <strong>${escapeHtml(stats.resetDate)}</strong>부터 집계 중</div>`
+    : '';
+
   container.innerHTML = `
+    ${resetBannerHtml}
     <div class="routine-ledger-kpis">
       <div class="routine-kpi">
         <span class="routine-kpi-label">총 누적 완료</span>

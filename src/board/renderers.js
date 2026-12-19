@@ -1,6 +1,5 @@
 import { DEFAULT_VISIBLE_COUNT, UPCOMING_EVENT_WINDOW_DAYS } from './defaultData.js';
 import {
-  ROUTINE_POINT_UNIT,
   computeRoutineStats,
   formatWon,
 } from './routines.js';
@@ -53,12 +52,16 @@ export function renderRoutines(store) {
       : '';
     pointsBar.innerHTML = `
       <div class="routine-points-info">
-        <div class="routine-points-main">총 누적 <strong>${stats.totalCount}개 · ${formatWon(stats.totalPoints)}</strong>${balanceHtml}</div>
-        <div class="routine-points-sub">선택일 +${formatWon(stats.activeDatePoints)} (1개당 ${formatWon(ROUTINE_POINT_UNIT)})</div>
+        <div class="routine-points-main">
+          <span>총 누적 <strong>${stats.totalCount}개</strong> · <strong class="routine-points-amount">${formatWon(stats.totalPoints)}</strong>${balanceHtml}</span>
+          <span class="routine-points-goal">10,000원이 되면 아빠에게 용돈을 받을 수 있어요</span>
+        </div>
       </div>
       <button type="button" class="btn btn-sm btn-outline" data-action="open-routine-ledger">누적 관리</button>
     `;
   }
+
+  container.style.setProperty('--routine-cols', String(Math.min(Math.max(routines.length, 1), 3)));
 
   if (routines.length === 0) {
     container.innerHTML = '<div class="empty-state">설정에서 루틴 항목을 추가해 주세요</div>';
@@ -78,7 +81,7 @@ export function renderRoutines(store) {
           data-name="${escapeHtml(name)}"
         >
           <span class="routine-check-box" aria-hidden="true">${checked ? ICONS.check : ''}</span>
-          <span>${escapeHtml(name)}</span>
+          <span class="routine-item-name">${escapeHtml(name)}</span>
           ${countHtml}
         </button>
       `;
@@ -99,17 +102,21 @@ function renderDdayCard(item) {
   }
 
   const deleteBtn = item.source === 'ddays'
-    ? `<button type="button" class="card-delete-btn" data-action="delete-item" data-key="ddays" data-id="${escapeHtml(item.id)}" title="삭제">${ICONS.close}</button>`
+    ? `<button type="button" class="card-delete-btn" data-action="delete-item" data-key="ddays" data-id="${escapeHtml(item.id)}" title="삭제" aria-label="삭제">${ICONS.close}</button>`
     : '';
   const sourceTag = item.source === 'events' ? '<span class="dday-source-tag">달력</span>' : '';
 
   return `
     <div class="dday-card">
-      ${deleteBtn}
       <div class="dday-badge ${badgeClass}">${badgeText}</div>
-      <div class="dday-title">${escapeHtml(item.title)}</div>
-      ${sourceTag}
-      <div class="dday-date">${escapeHtml(item.date)}</div>
+      <div class="dday-main">
+        <div class="dday-title">${escapeHtml(item.title)}</div>
+        <div class="dday-meta">
+          ${sourceTag}
+          <span class="dday-date">${escapeHtml(item.date)}</span>
+        </div>
+      </div>
+      ${deleteBtn}
     </div>
   `;
 }
@@ -274,7 +281,7 @@ export function renderCalendar(store) {
   const todayStr = formatDate(new Date());
   const eventDateSet = new Set(store.state.events.map((e) => e.date));
 
-  let html = '<div class="cal-day empty"></div>'.repeat(firstDay);
+  let html = '<div class="cal-day empty" aria-hidden="true"></div>'.repeat(firstDay);
   for (let day = 1; day <= daysInMonth; day++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const isToday = dateStr === todayStr ? 'today' : '';
@@ -282,10 +289,10 @@ export function renderCalendar(store) {
     const hasEvent = eventDateSet.has(dateStr);
 
     html += `
-      <div class="cal-day ${isToday} ${isSelected}" data-action="select-date" data-date="${dateStr}">
+      <button type="button" class="cal-day ${isToday} ${isSelected}" data-action="select-date" data-date="${dateStr}" aria-pressed="${Boolean(isSelected)}" aria-label="${dateStr}${hasEvent ? ' (일정 있음)' : ''}">
         <span>${day}</span>
-        ${hasEvent ? '<span class="cal-dot"></span>' : ''}
-      </div>
+        ${hasEvent ? '<span class="cal-dot" aria-hidden="true"></span>' : ''}
+      </button>
     `;
   }
 
@@ -340,13 +347,15 @@ export function renderMemos(store) {
     .map(
       (m) => `
       <div class="memo-card ${escapeHtml(m.color || 'yellow')}">
-        <div class="memo-actions">
-          <button type="button" class="card-action-btn" data-action="edit-memo" data-id="${escapeHtml(m.id)}" title="수정">${ICONS.edit}</button>
-          <button type="button" class="card-action-btn delete" data-action="delete-item" data-key="memos" data-id="${escapeHtml(m.id)}" title="삭제">${ICONS.close}</button>
-        </div>
         <div class="memo-header">
-          <span class="memo-author-wrap"><span class="memo-marker" aria-hidden="true"></span><span class="memo-author">${escapeHtml(m.author)}</span></span>
-          <span class="memo-date">${escapeHtml(m.date)}</span>
+          <div class="memo-meta-left">
+            <span class="memo-author-wrap"><span class="memo-marker" aria-hidden="true"></span><span class="memo-author">${escapeHtml(m.author)}</span></span>
+            <span class="memo-date">${escapeHtml(m.date)}</span>
+          </div>
+          <div class="memo-actions">
+            <button type="button" class="card-action-btn" data-action="edit-memo" data-id="${escapeHtml(m.id)}" title="수정" aria-label="수정">${ICONS.edit}</button>
+            <button type="button" class="card-action-btn delete" data-action="delete-item" data-key="memos" data-id="${escapeHtml(m.id)}" title="삭제" aria-label="삭제">${ICONS.close}</button>
+          </div>
         </div>
         <div class="memo-body">${escapeHtml(m.text)}</div>
       </div>

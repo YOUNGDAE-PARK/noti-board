@@ -2,29 +2,8 @@ import { requireGoogleAuth } from '../firebase/authGate.js';
 
 const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1694hlLE9rfwYFf12SDCRzb3ZKp4CqqW6VNwnH3b7MAw/edit?usp=drive_link';
 const STORAGE_KEY_RECORDS = 'math_meta_records_v3';
-const STORAGE_KEY_SHEET = 'math_meta_sheet_url_v3';
 const STORAGE_KEY_OVERRIDES = 'math_meta_overrides_v1';
 const APP_HISTORY_ID = 'math-analysis';
-
-const SHEET_HEADERS = [
-  '날짜',
-  '시험/교재명',
-  '문항번호',
-  '단원/영역',
-  '정답',
-  '내답안',
-  '체감확신도',
-  '오답원인_1차',
-  '오답원인_세부메모',
-  '핵심개념/공식',
-  '재풀이여부',
-  '문제원문',
-  '선택지',
-  '핵심풀이구조',
-  '유사문제_출제포인트',
-  '오답이미지_링크',
-  '난이도',
-];
 
 const DIFFICULTY_ORDER = ['최상', '상', '중', '하'];
 const MATH_CAUSE_ORDER = ['개념결손', '조건오독', '전략·식설계', '계산실수', '검증누락'];
@@ -82,8 +61,16 @@ let selectedRecordId = null;
 let photoRotation = 0;
 let drawerPhotoRotation = 0;
 let toastTimer = null;
-let activeConfidenceDrill = null;
-let activeLuckyOnlyDrill = false;
+let archiveFilters = {
+  unit: 'ALL',
+  cause: 'ALL',
+  metacog: 'ALL',
+  difficulty: 'ALL',
+  resolve: 'ALL',
+  confidence: null,
+  luckyOnly: false,
+};
+let currentTopUnit = null;
 let currentTab = 'dashboard';
 
 function isDrawerOpen() {
@@ -417,8 +404,7 @@ function gvizTableToRecords(table) {
 }
 
 async function pullFromSheet(showMsg = true) {
-  const url = localStorage.getItem(STORAGE_KEY_SHEET) || DEFAULT_SHEET_URL;
-  const sheetId = extractSheetId(url);
+  const sheetId = extractSheetId(DEFAULT_SHEET_URL);
   if (!sheetId) {
     if (showMsg) showToast('올바른 Google Sheets URL을 입력하세요.');
     return;
@@ -456,41 +442,27 @@ async function pullFromSheet(showMsg = true) {
 
 function resetArchiveFilters() {
   const search = document.getElementById('searchInput');
-  const unit = document.getElementById('filterUnit');
-  const cause = document.getElementById('filterCause');
-  const metacog = document.getElementById('filterMetacog');
-  const diff = document.getElementById('filterDifficulty');
-  const res = document.getElementById('filterResolve');
   if (search) search.value = '';
-  if (unit) unit.value = 'ALL';
-  if (cause) cause.value = 'ALL';
-  if (metacog) metacog.value = 'ALL';
-  if (diff) diff.value = 'ALL';
-  if (res) res.value = 'ALL';
-  activeConfidenceDrill = null;
-  activeLuckyOnlyDrill = false;
+  archiveFilters = {
+    unit: 'ALL',
+    cause: 'ALL',
+    metacog: 'ALL',
+    difficulty: 'ALL',
+    resolve: 'ALL',
+    confidence: null,
+    luckyOnly: false,
+  };
 }
 
-function drillDownArchive({ unit, cause, metacog, difficulty, confidence, luckyOnly } = {}) {
+function drillDownArchive({ unit, cause, metacog, difficulty, resolve, confidence, luckyOnly } = {}) {
   resetArchiveFilters();
-  if (unit) {
-    const sel = document.getElementById('filterUnit');
-    if (sel) sel.value = unit;
-  }
-  if (cause) {
-    const sel = document.getElementById('filterCause');
-    if (sel) sel.value = cause;
-  }
-  if (metacog) {
-    const sel = document.getElementById('filterMetacog');
-    if (sel) sel.value = metacog;
-  }
-  if (difficulty) {
-    const sel = document.getElementById('filterDifficulty');
-    if (sel) sel.value = difficulty;
-  }
-  if (confidence) activeConfidenceDrill = confidence;
-  if (luckyOnly) activeLuckyOnlyDrill = true;
+  if (unit) archiveFilters.unit = unit;
+  if (cause) archiveFilters.cause = cause;
+  if (metacog) archiveFilters.metacog = metacog;
+  if (difficulty) archiveFilters.difficulty = difficulty;
+  if (resolve) archiveFilters.resolve = resolve;
+  if (confidence) archiveFilters.confidence = confidence;
+  if (luckyOnly) archiveFilters.luckyOnly = true;
   switchTab('archive');
   renderArchive();
 }
@@ -701,7 +673,6 @@ function renderDashboard() {
   const rate = total ? Math.round((doneCount / total) * 100) : 0;
 
   const stateCounts = { '안다고 착각': 0, '알면서 흘린 실수': 0, '풀다 막힘': 0 };
-  let highConfIllusion = 0;
   let luckyCount = 0;
 
   const unitMap = {};
@@ -713,31 +684,21 @@ function renderDashboard() {
     const d = normalizeDifficulty(r.난이도);
     const ms = classifyMetacogState(r);
     stateCounts[ms] = (stateCounts[ms] || 0) + 1;
-    const isLucky = isLuckyCorrect(r);
-    if (isLucky) luckyCount += 1;
-    if (r.체감확신도 === '상' && c !== '계산실수' && c !== '검증누락' && !isLucky) highConfIllusion += 1;
+    if (isLuckyCorrect(r)) luckyCount += 1;
     unitMap[u] = (unitMap[u] || 0) + 1;
     causeMap[c] = (causeMap[c] || 0) + 1;
     if (d) diffMap[d] = (diffMap[d] || 0) + 1;
   });
 
   const illusionCount = stateCounts['안다고 착각'];
-  const illusionRate = total ? Math.round((illusionCount / total) * 100) : 0;
 
   const topUnitEntry = Object.entries(unitMap).sort((a, b) => b[1] - a[1])[0];
-  document.getElementById('kpiTotal').textContent = String(total);
+  currentTopUnit = topUnitEntry ? topUnitEntry[0] : null;
+  document.getElementById('kpiTotal').textContent = `${total}건`;
   document.getElementById('kpiResolvedRate').textContent = `${rate}%`;
   document.getElementById('kpiResolvedCount').textContent = `${doneCount} / ${total} 완료`;
   document.getElementById('kpiTopUnit').textContent = topUnitEntry ? topUnitEntry[0] : '-';
   document.getElementById('kpiTopUnitCount').textContent = topUnitEntry ? `${topUnitEntry[1]}건 누적` : '0건 누적';
-  document.getElementById('kpiOverconfidence').textContent = `${illusionRate}%`;
-  const subEl = document.getElementById('kpiOverconfidenceSub');
-  if (subEl) {
-    subEl.textContent =
-      illusionCount > 0
-        ? `확신 '상' 착각 ${highConfIllusion}건 · 답만 맞은 풀이오류 ${luckyCount}건`
-        : '자신 있었는데 틀림 · 답만 우연히 맞음';
-  }
 
   renderMetaZoneStrip(stateCounts, total);
   renderBars('unitDistContainer', unitMap, 'bg-[#003764]', {
@@ -749,7 +710,7 @@ function renderDashboard() {
   const topCauseEntry = Object.entries(causeMap).sort((a, b) => b[1] - a[1])[0];
   const diagEl = document.getElementById('diagnosisSummaryText');
   if (total === 0) {
-    diagEl.textContent = '누적된 오답 데이터가 없습니다. 상단 시트 연동 버튼으로 데이터를 불러오세요.';
+    diagEl.textContent = '누적된 오답 데이터가 없습니다. 상단 새로고침 버튼으로 데이터를 불러오세요.';
   } else {
     const sampleNote = total < 5 ? `(초기 표본 ${total}건 기준 잠정 진단) ` : '';
     const action = MATH_CAUSE_META[topCauseEntry[0]]?.action || '오답 세부메모를 확인하며 재풀이를 진행하세요.';
@@ -761,57 +722,70 @@ function renderDashboard() {
   }
 }
 
-function populateFilters() {
-  const unitSet = new Set();
-  const causeSet = new Set();
-  const diffSet = new Set();
-  records.forEach((r) => {
-    if (r['단원/영역']) unitSet.add(r['단원/영역']);
-    const c = canonicalizeCause(r['오답원인_1차']);
-    if (c) causeSet.add(c);
-    const d = normalizeDifficulty(r.난이도);
-    if (d) diffSet.add(d);
+function renderActiveFilterChips() {
+  const wrap = document.getElementById('activeFilterChips');
+  if (!wrap) return;
+  const chips = [];
+  if (archiveFilters.unit !== 'ALL') {
+    chips.push({ label: `단원: ${archiveFilters.unit}`, clear: () => { archiveFilters.unit = 'ALL'; } });
+  }
+  if (archiveFilters.cause !== 'ALL') {
+    chips.push({ label: `오답원인: ${archiveFilters.cause}`, clear: () => { archiveFilters.cause = 'ALL'; } });
+  }
+  if (archiveFilters.metacog !== 'ALL') {
+    chips.push({ label: `이해 상태: ${archiveFilters.metacog}`, clear: () => { archiveFilters.metacog = 'ALL'; } });
+  }
+  if (archiveFilters.difficulty !== 'ALL') {
+    chips.push({ label: `난이도: ${archiveFilters.difficulty}`, clear: () => { archiveFilters.difficulty = 'ALL'; } });
+  }
+  if (archiveFilters.resolve !== 'ALL') {
+    chips.push({ label: `재풀이: ${archiveFilters.resolve}`, clear: () => { archiveFilters.resolve = 'ALL'; } });
+  }
+  if (archiveFilters.confidence) {
+    chips.push({ label: `확신도: ${archiveFilters.confidence}`, clear: () => { archiveFilters.confidence = null; } });
+  }
+  if (archiveFilters.luckyOnly) {
+    chips.push({ label: '답만 우연히 맞음', clear: () => { archiveFilters.luckyOnly = false; } });
+  }
+
+  if (chips.length === 0) {
+    wrap.innerHTML = '';
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = '';
+  chips.forEach((chip) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#003764]/10 text-[#003764] border border-[#003764]/25 hover:bg-[#003764]/20 transition';
+    btn.textContent = `${chip.label} ×`;
+    btn.addEventListener('click', () => {
+      chip.clear();
+      renderArchive();
+    });
+    wrap.appendChild(btn);
   });
 
-  const unitSel = document.getElementById('filterUnit');
-  const prevU = unitSel.value;
-  unitSel.innerHTML =
-    '<option value="ALL">전체 단원</option>' +
-    Array.from(unitSet)
-      .map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`)
-      .join('');
-  if (Array.from(unitSet).includes(prevU)) unitSel.value = prevU;
-
-  const causeSel = document.getElementById('filterCause');
-  const prevC = causeSel.value;
-  causeSel.innerHTML =
-    '<option value="ALL">전체 오답원인</option>' +
-    Array.from(causeSet)
-      .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
-      .join('');
-  if (Array.from(causeSet).includes(prevC)) causeSel.value = prevC;
-
-  const diffSel = document.getElementById('filterDifficulty');
-  if (diffSel) {
-    const prevD = diffSel.value;
-    const orderedDiffs = [
-      ...DIFFICULTY_ORDER.filter((d) => diffSet.has(d)),
-      ...Array.from(diffSet).filter((d) => !DIFFICULTY_ORDER.includes(d)),
-    ];
-    diffSel.innerHTML =
-      '<option value="ALL">전체 난이도</option>' +
-      orderedDiffs.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
-    if (orderedDiffs.includes(prevD)) diffSel.value = prevD;
-  }
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 hover:underline';
+  resetBtn.textContent = '전체 보기';
+  resetBtn.addEventListener('click', () => {
+    resetArchiveFilters();
+    renderArchive();
+  });
+  wrap.appendChild(resetBtn);
 }
 
 function renderArchive() {
-  const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-  const fu = document.getElementById('filterUnit').value;
-  const fc = document.getElementById('filterCause').value;
-  const fm = document.getElementById('filterMetacog')?.value || 'ALL';
-  const fd = document.getElementById('filterDifficulty')?.value || 'ALL';
-  const fr = document.getElementById('filterResolve').value;
+  renderActiveFilterChips();
+  const q = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+  const fu = archiveFilters.unit;
+  const fc = archiveFilters.cause;
+  const fm = archiveFilters.metacog;
+  const fd = archiveFilters.difficulty;
 
   const filtered = sortRecordsBySavedDesc(
     records.filter((r) => {
@@ -819,9 +793,9 @@ function renderArchive() {
       if (fc !== 'ALL' && canonicalizeCause(r['오답원인_1차']) !== fc) return false;
       if (fm !== 'ALL' && classifyMetacogState(r) !== fm) return false;
       if (fd !== 'ALL' && normalizeDifficulty(r.난이도) !== fd) return false;
-      if (fr !== 'ALL' && (r.재풀이여부 || '미완료') !== fr) return false;
-      if (activeConfidenceDrill && r.체감확신도 !== activeConfidenceDrill) return false;
-      if (activeLuckyOnlyDrill && !isLuckyCorrect(r)) return false;
+      if (archiveFilters.resolve !== 'ALL' && (r.재풀이여부 || '미완료') !== archiveFilters.resolve) return false;
+      if (archiveFilters.confidence && r.체감확신도 !== archiveFilters.confidence) return false;
+      if (archiveFilters.luckyOnly && !isLuckyCorrect(r)) return false;
       if (q) {
         const hay = `${r.문제원문} ${r['핵심개념/공식']} ${r.오답원인_세부메모} ${r.문항번호} ${r['시험/교재명']} ${r['단원/영역']} ${r.난이도 || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1011,36 +985,6 @@ function closeDrawer({ fromPopstate = false } = {}) {
   document.getElementById('detailDrawer').classList.add('translate-x-full');
 }
 
-function openSyncModal({ pushHistory = true } = {}) {
-  document.getElementById('sheetUrlInput').value = localStorage.getItem(STORAGE_KEY_SHEET) || DEFAULT_SHEET_URL;
-  const modal = document.getElementById('syncModal');
-  if (!modal) return;
-  modal.classList.remove('hidden');
-  modal.classList.add('flex');
-  if (pushHistory && history.state?.modal !== 'sync') {
-    history.pushState(
-      buildHistoryState({
-        tab: currentTab,
-        prevTab: history.state?.prevTab || null,
-        drawerId: isDrawerOpen() ? selectedRecordId : null,
-        modal: 'sync',
-      }),
-      ''
-    );
-  }
-}
-
-function closeSyncModal({ fromPopstate = false } = {}) {
-  if (!fromPopstate && history.state?.app === APP_HISTORY_ID && history.state?.modal === 'sync') {
-    history.back();
-    return;
-  }
-  const modal = document.getElementById('syncModal');
-  if (!modal) return;
-  modal.classList.add('hidden');
-  modal.classList.remove('flex');
-}
-
 function closePhotoModal({ fromPopstate = false } = {}) {
   if (!fromPopstate && history.state?.app === APP_HISTORY_ID && history.state?.modal === 'photo') {
     history.back();
@@ -1118,7 +1062,6 @@ function switchTab(tabName, { pushHistory = true, replaceHistory = false } = {})
 }
 
 function renderAll() {
-  populateFilters();
   renderDashboard();
   renderArchive();
   renderTrainerSelect();
@@ -1133,8 +1076,12 @@ function bindEvents() {
     switchTab('archive');
     renderArchive();
   });
-  document.getElementById('kpiIllusionCard')?.addEventListener('click', () => {
-    drillDownArchive({ metacog: '안다고 착각' });
+  document.getElementById('kpiResolvedCard')?.addEventListener('click', () => {
+    const hasPending = records.some((r) => (r.재풀이여부 || '미완료') !== '완료');
+    drillDownArchive({ resolve: hasPending ? '미완료' : '완료' });
+  });
+  document.getElementById('kpiTopUnitCard')?.addEventListener('click', () => {
+    if (currentTopUnit) drillDownArchive({ unit: currentTopUnit });
   });
   document.getElementById('goToArchiveBtn')?.addEventListener('click', () => {
     resetArchiveFilters();
@@ -1155,81 +1102,7 @@ function bindEvents() {
   });
   document.getElementById('quickSyncBtn')?.addEventListener('click', () => pullFromSheet(true));
 
-  document.getElementById('openSyncModalBtn')?.addEventListener('click', () => openSyncModal());
-  document.getElementById('closeSyncModalBtn')?.addEventListener('click', closeSyncModal);
-  document.getElementById('syncModal')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeSyncModal();
-  });
-
-  document.getElementById('saveAndSyncBtn')?.addEventListener('click', () => {
-    const url = document.getElementById('sheetUrlInput').value.trim();
-    if (url) localStorage.setItem(STORAGE_KEY_SHEET, url);
-    closeSyncModal();
-    pullFromSheet(true);
-  });
-
-  document.getElementById('resetLocalOverridesBtn')?.addEventListener('click', () => {
-    saveOverrides({ resolved: {}, deleted: {} });
-    records = applyLocalOverrides(rawBaseRecords);
-    renderAll();
-    closeSyncModal();
-    showToast('로컬 재풀이/삭제 변경사항을 초기화했습니다.');
-  });
-
-  document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
-    const csv = [
-      SHEET_HEADERS.join(','),
-      ...records.map((r) => SHEET_HEADERS.map((h) => `"${String(r[h] || '').replace(/"/g, '""')}"`).join(',')),
-    ].join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '수학_오답_누적DB.csv';
-    a.click();
-  });
-
-  document.getElementById('importPasteBtn')?.addEventListener('click', () => {
-    const text = (document.getElementById('pasteTsvInput').value || '').trim();
-    if (!text) return;
-    const maxOrder = rawBaseRecords.reduce((m, r) => Math.max(m, Number.isFinite(r._savedOrder) ? r._savedOrder : -1), -1);
-    const now = Date.now();
-    const added = text
-      .split('\n')
-      .map((line, i) => {
-        const cols = line.split('\t');
-        const obj = {
-          id: `paste-${now}-${i}`,
-          _savedOrder: maxOrder + 1 + i,
-          _savedAt: now + i,
-        };
-        SHEET_HEADERS.forEach((h, ci) => {
-          obj[h] = (cols[ci] || '').trim();
-        });
-        return obj;
-      })
-      .filter((r) => r.날짜 && r.날짜 !== '날짜');
-    if (added.length > 0) {
-      rawBaseRecords = dedupeRecords([...rawBaseRecords, ...added]);
-      records = applyLocalOverrides(rawBaseRecords);
-      saveLocal();
-      renderAll();
-      document.getElementById('pasteTsvInput').value = '';
-      showToast(`${added.length}건을 추가했습니다.`);
-    }
-  });
-
-  ['searchInput', 'filterUnit', 'filterCause', 'filterMetacog', 'filterDifficulty', 'filterResolve'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('input', () => {
-      activeConfidenceDrill = null;
-      activeLuckyOnlyDrill = false;
-      renderArchive();
-    });
-    document.getElementById(id)?.addEventListener('change', () => {
-      activeConfidenceDrill = null;
-      activeLuckyOnlyDrill = false;
-      renderArchive();
-    });
-  });
+  document.getElementById('searchInput')?.addEventListener('input', renderArchive);
 
   document.getElementById('closeDrawerBtn')?.addEventListener('click', closeDrawer);
   document.getElementById('detailDrawerOverlay')?.addEventListener('click', closeDrawer);
@@ -1257,7 +1130,7 @@ function bindEvents() {
     records = applyLocalOverrides(rawBaseRecords);
     closeDrawer();
     renderAll();
-    showToast('선택한 기록을 숨겼습니다. (시트 연동 > 로컬 변경 초기화로 복구 가능)');
+    showToast('선택한 기록을 숨겼습니다.');
   });
 
   document.querySelectorAll('.drawer-tab').forEach((btn) => {
@@ -1350,8 +1223,6 @@ function bindEvents() {
     if (e.key !== 'Escape') return;
     if (isModalOpen('photoModal')) {
       closePhotoModal();
-    } else if (isModalOpen('syncModal')) {
-      closeSyncModal();
     } else if (isDrawerOpen()) {
       closeDrawer();
     }
@@ -1361,13 +1232,11 @@ function bindEvents() {
     const st = e.state;
     if (!st || st.app !== APP_HISTORY_ID) {
       closePhotoModal({ fromPopstate: true });
-      closeSyncModal({ fromPopstate: true });
       closeDrawer({ fromPopstate: true });
       return;
     }
 
     if (st.modal !== 'photo') closePhotoModal({ fromPopstate: true });
-    if (st.modal !== 'sync') closeSyncModal({ fromPopstate: true });
 
     if (st.tab && st.tab !== currentTab) {
       switchTab(st.tab, { pushHistory: false });
@@ -1379,9 +1248,7 @@ function bindEvents() {
       closeDrawer({ fromPopstate: true });
     }
 
-    if (st.modal === 'sync') {
-      openSyncModal({ pushHistory: false });
-    } else if (st.modal === 'photo' && st.drawerId) {
+    if (st.modal === 'photo' && st.drawerId) {
       const target = records.find((item) => item.id === st.drawerId);
       if (target) openPhotoModal(target, { pushHistory: false });
     }
@@ -1393,6 +1260,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     theme: 'light',
     appTitle: '수학 오답 메타인지 분석 시스템',
     appSubtitle: 'Google 계정으로 로그인하여 수학 오답 누적 기록부를 확인하고 관리합니다.',
+    requireFirestore: false,
   });
 
   loadLocal();

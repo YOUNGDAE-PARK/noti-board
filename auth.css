@@ -26,6 +26,8 @@
 .auth-migrate-card {
   width: 100%;
   max-width: 440px;
+  max-height: 90dvh;
+  overflow-y: auto;
   background: #ffffff;
   border: 1px solid rgba(28, 29, 32, 0.12);
   border-radius: 16px;
@@ -348,7 +350,8 @@
   font-size: 11.5px;
   font-weight: 600;
   font-family: inherit;
-  padding: 4px 6px;
+  min-height: 32px;
+  padding: 6px 10px;
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;

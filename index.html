@@ -44,15 +44,17 @@
       </div>
 
       <div class="topbar-actions">
-        <a href="quiz.html" class="btn btn-sm btn-outline" title="영어 단어 퀴즈 (빈칸 · 유의어 · 반의어) 풀기">영어 단어 퀴즈</a>
-        <a href="english.html" class="btn btn-sm btn-outline" title="영어 오답 메타인지 분석 시스템 열기">영어 오답 분석</a>
-        <a href="math.html" class="btn btn-sm btn-outline" title="수학 오답 메타인지 분석 시스템 열기">수학 오답 분석</a>
-        <a href="campus3d.html" class="btn btn-sm btn-outline" title="디미고 3D 캠퍼스 & 평면도 보기">3D 캠퍼스 맵</a>
+        <nav class="topbar-nav" aria-label="학습 메뉴">
+          <a href="quiz.html" class="btn btn-sm btn-outline" title="영어 단어 퀴즈 (빈칸 · 유의어 · 반의어) 풀기">영어 단어 퀴즈</a>
+          <a href="english.html" class="btn btn-sm btn-outline" title="영어 오답 메타인지 분석 시스템 열기">영어 오답 분석</a>
+          <a href="math.html" class="btn btn-sm btn-outline" title="수학 오답 메타인지 분석 시스템 열기">수학 오답 분석</a>
+          <a href="campus3d.html" class="btn btn-sm btn-outline" title="디미고 3D 캠퍼스 & 평면도 보기">3D 캠퍼스 맵</a>
+        </nav>
         <div class="search-box">
           <span class="search-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </span>
-          <input type="text" id="globalSearch" placeholder="문서(제목·본문), 일정, 메모, 북마크 검색" aria-label="문서 제목 및 본문, 일정, 메모, 북마크 검색" />
+          <input type="text" id="globalSearch" placeholder="문서 · 일정 · 메모 · 북마크 검색" aria-label="문서 제목 및 본문, 일정, 메모, 북마크 검색" />
         </div>
         <button id="settingsBtn" class="btn btn-icon" title="대시보드 설정" aria-label="설정">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -63,42 +65,31 @@
 
   <!-- 메인 대시보드 -->
   <main class="container">
-    <!-- 상단 2열: 좌(D-Day + 데일리 루틴) / 우(가족 메모 보드) -->
+    <!-- 상단 벤토 그리드: 모바일(데일리 루틴 -> 가족 메모 보드 -> 주요 D-Day) / 데스크톱 좌(루틴·D-Day) 우(메모) -->
     <div class="top-bento-grid">
-      <div class="bento-left-stack">
-        <!-- D-Day -->
-        <section class="card dday-section">
-          <div class="section-header">
-            <h2 class="section-title">주요 D-Day</h2>
-            <button id="addDdayBtn" class="btn btn-sm btn-outline">추가</button>
+      <!-- 데일리 루틴 -->
+      <section class="card routine-section">
+        <div class="section-header">
+          <div class="routine-title-wrap">
+            <h2 class="section-title">데일리 루틴</h2>
+            <span id="routineSummary" class="routine-summary">0 / 3</span>
           </div>
-          <div id="ddayList" class="dday-grid"></div>
-        </section>
-
-        <!-- 데일리 루틴 -->
-        <section class="card routine-section">
-          <div class="section-header">
-            <div class="routine-title-wrap">
-              <h2 class="section-title">데일리 루틴</h2>
-              <span id="routineSummary" class="routine-summary">0 / 3</span>
-            </div>
-            <div class="routine-date-nav">
-              <button id="prevRoutineDateBtn" class="btn btn-icon-sm" title="이전 날짜" aria-label="이전 날짜">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <span id="routineDateLabel" class="routine-date-label">오늘</span>
-              <button id="nextRoutineDateBtn" class="btn btn-icon-sm" title="다음 날짜" aria-label="다음 날짜">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
+          <div class="routine-date-nav">
+            <button id="prevRoutineDateBtn" class="btn btn-icon-sm" title="이전 날짜" aria-label="이전 날짜">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span id="routineDateLabel" class="routine-date-label">오늘</span>
+            <button id="nextRoutineDateBtn" class="btn btn-icon-sm" title="다음 날짜" aria-label="다음 날짜">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
-          <div class="routine-progress-track" aria-hidden="true">
-            <div id="routineProgressBar" class="routine-progress-fill" style="transform: scaleX(0)"></div>
-          </div>
-          <div id="routineList" class="routine-grid"></div>
-          <div id="routinePointsBar" class="routine-points-bar"></div>
-        </section>
-      </div>
+        </div>
+        <div class="routine-progress-track" aria-hidden="true">
+          <div id="routineProgressBar" class="routine-progress-fill" style="transform: scaleX(0)"></div>
+        </div>
+        <div id="routineList" class="routine-grid"></div>
+        <div id="routinePointsBar" class="routine-points-bar"></div>
+      </section>
 
       <!-- 가족 메모 보드 -->
       <section class="card memo-section">
@@ -111,84 +102,89 @@
         </div>
         <div id="memoList" class="memo-list"></div>
       </section>
+
+      <!-- D-Day -->
+      <section class="card dday-section">
+        <div class="section-header">
+          <h2 class="section-title">주요 D-Day</h2>
+          <button id="addDdayBtn" class="btn btn-sm btn-outline">추가</button>
+        </div>
+        <div id="ddayList" class="dday-grid"></div>
+      </section>
     </div>
 
-    <!-- 하단 2단: 좌(공유 문서 허브 + 북마크) / 우(캘린더) -->
+    <!-- 하단 2단: 데스크톱 좌(공유 문서 허브 + 북마크) 우(캘린더) / 모바일(문서 -> 캘린더 -> 북마크) -->
     <div class="main-grid">
-      <div class="col-left">
-        <!-- 공유 문서 허브 -->
-        <section class="card">
-          <div class="section-header">
-            <div>
-              <h2 class="section-title">공유 문서 허브</h2>
-              <p class="section-desc">공유 문서 바로 보기 및 링크 모음</p>
-            </div>
-            <button id="addDocBtn" class="btn btn-sm btn-outline">문서 추가</button>
+      <!-- 공유 문서 허브 -->
+      <section class="card docs-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">공유 문서 허브</h2>
+            <p class="section-desc">공유 문서 바로 보기 및 링크 모음</p>
           </div>
-          <div class="doc-search-bar">
-            <span class="search-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </span>
-            <input type="text" id="docSearch" placeholder="공유 문서 제목 · 설명 · 본문 검색" aria-label="공유 문서 검색" />
-            <button type="button" id="docSearchClear" class="doc-search-clear hidden" aria-label="검색어 지우기">&times;</button>
-          </div>
-          <div class="filter-tabs" id="docCategoryTabs">
-            <button class="tab active" data-cat="all">전체</button>
-            <button class="tab" data-cat="디미고/입시">디미고/입시</button>
-            <button class="tab" data-cat="디미고/학교생활">디미고/학교생활</button>
-            <button class="tab" data-cat="디미고/학사·진학">디미고/학사·진학</button>
-            <button class="tab" data-cat="가족/생활">가족/생활</button>
-            <button class="tab" data-cat="기타">기타</button>
-          </div>
-          <div id="docList" class="doc-list"></div>
-        </section>
+          <button id="addDocBtn" class="btn btn-sm btn-outline">문서 추가</button>
+        </div>
+        <div class="doc-search-bar">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input type="text" id="docSearch" placeholder="공유 문서 제목 · 설명 · 본문 검색" aria-label="공유 문서 검색" />
+          <button type="button" id="docSearchClear" class="doc-search-clear hidden" aria-label="검색어 지우기">&times;</button>
+        </div>
+        <div class="filter-tabs" id="docCategoryTabs">
+          <button class="tab active" data-cat="all">전체</button>
+          <button class="tab" data-cat="디미고/입시">디미고/입시</button>
+          <button class="tab" data-cat="디미고/학교생활">디미고/학교생활</button>
+          <button class="tab" data-cat="디미고/학사·진학">디미고/학사·진학</button>
+          <button class="tab" data-cat="가족/생활">가족/생활</button>
+          <button class="tab" data-cat="기타">기타</button>
+        </div>
+        <div id="docList" class="doc-list"></div>
+      </section>
 
-        <!-- 링크 북마크 보드 -->
-        <section class="card">
-          <div class="section-header">
-            <div>
-              <h2 class="section-title">링크 북마크 보드</h2>
-              <p class="section-desc">자주 방문하는 사이트 및 참고 링크</p>
-            </div>
-            <button id="addBookmarkBtn" class="btn btn-sm btn-outline">북마크 추가</button>
+      <!-- 캘린더 & 일정 -->
+      <section class="card calendar-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">가족 캘린더 &amp; 일정</h2>
+            <p class="section-desc">날짜를 선택해 일정을 확인하거나 추가하세요</p>
           </div>
-          <div id="bookmarkList" class="bookmark-grid"></div>
-        </section>
-      </div>
+          <button id="addEventBtn" class="btn btn-sm btn-outline">일정 추가</button>
+        </div>
 
-      <div class="col-right">
-        <!-- 캘린더 & 일정 -->
-        <section class="card">
-          <div class="section-header">
-            <div>
-              <h2 class="section-title">가족 캘린더 &amp; 일정</h2>
-              <p class="section-desc">날짜를 선택해 일정을 확인하거나 추가하세요</p>
-            </div>
-            <button id="addEventBtn" class="btn btn-sm btn-outline">일정 추가</button>
+        <div class="calendar-wrapper">
+          <div class="calendar-nav">
+            <button id="prevMonthBtn" class="btn btn-icon-sm" aria-label="이전 달">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <strong id="calendarMonthLabel">2026년 12월</strong>
+            <button id="nextMonthBtn" class="btn btn-icon-sm" aria-label="다음 달">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
+          <div class="calendar-weekdays">
+            <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+          </div>
+          <div id="calendarDays" class="calendar-days"></div>
+        </div>
 
-          <div class="calendar-wrapper">
-            <div class="calendar-nav">
-              <button id="prevMonthBtn" class="btn btn-icon-sm" aria-label="이전 달">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <strong id="calendarMonthLabel">2026년 12월</strong>
-              <button id="nextMonthBtn" class="btn btn-icon-sm" aria-label="다음 달">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
-            <div class="calendar-weekdays">
-              <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
-            </div>
-            <div id="calendarDays" class="calendar-days"></div>
-          </div>
+        <div class="selected-date-events">
+          <h3 id="selectedDateTitle">선택된 날짜 일정</h3>
+          <div id="eventList" class="event-list"></div>
+        </div>
+      </section>
 
-          <div class="selected-date-events">
-            <h3 id="selectedDateTitle">선택된 날짜 일정</h3>
-            <div id="eventList" class="event-list"></div>
+      <!-- 링크 북마크 보드 -->
+      <section class="card bookmarks-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">링크 북마크 보드</h2>
+            <p class="section-desc">자주 방문하는 사이트 및 참고 링크</p>
           </div>
-        </section>
-      </div>
+          <button id="addBookmarkBtn" class="btn btn-sm btn-outline">북마크 추가</button>
+        </div>
+        <div id="bookmarkList" class="bookmark-grid"></div>
+      </section>
     </div>
   </main>
 
@@ -255,6 +251,14 @@
         <div class="form-group">
           <label for="routineItemsInput">데일리 루틴 항목 (쉼표로 구분)</label>
           <input type="text" id="routineItemsInput" placeholder="예: 스픽, 영어, 국어" />
+        </div>
+        <div class="form-group routine-reset-group">
+          <label for="routineResetDateInput">데일리 루틴 누적 리셋</label>
+          <p id="routineResetStatus" class="form-hint">전체 기간 집계 중</p>
+          <div class="routine-reset-row">
+            <input type="date" id="routineResetDateInput" aria-label="누적 리셋 기준 날짜" />
+            <button type="button" id="resetRoutinePointsBtn" class="btn btn-sm btn-danger-outline">누적 0으로 리셋</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="syncUrlInput">기존 Google Sheets 백업 URL (1회 가져오기용)</label>
