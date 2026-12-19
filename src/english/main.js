@@ -80,9 +80,9 @@ function confidenceLabel(conf) {
 }
 
 function confidenceBadgeClass(conf) {
-  if (conf === '상') return 'bg-red-50 text-[#b91c1c] border-red-200';
-  if (conf === '중') return 'bg-amber-50 text-amber-800 border-amber-200';
-  if (conf === '하') return 'bg-slate-100 text-[#003764] border-slate-300';
+  if (conf === '상') return 'bg-white text-[#b91c1c] border-slate-300';
+  if (conf === '중') return 'bg-white text-slate-800 border-slate-300';
+  if (conf === '하') return 'bg-white text-slate-600 border-slate-300';
   return 'bg-white text-slate-600 border-slate-300';
 }
 
@@ -513,7 +513,7 @@ function renderDifficultyStrip(diffMap) {
   ordered.forEach((tier) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'px-2.5 py-1 rounded border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold transition tabular-nums';
+    btn.className = 'px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-500 text-slate-800 font-semibold transition tabular-nums';
     btn.textContent = `${tier} ${diffMap[tier]}건`;
     btn.addEventListener('click', () => drillDownArchive({ difficulty: tier }));
     strip.appendChild(btn);
@@ -529,7 +529,7 @@ function renderMetaZoneStrip(confCounts, total) {
       title: '안다고 착각',
       sub: "자신 있었는데 틀림 (확신 '상')",
       tip: '가장 위험한 구간 — 근거 문장 번호를 1회 더 대조',
-      cardCls: 'border-red-200 bg-red-50/60 hover:border-[#b91c1c]',
+      cardCls: 'bg-white border-slate-300 hover:border-[#b91c1c]',
       titleCls: 'text-[#b91c1c]',
       dotCls: 'bg-[#b91c1c]',
     },
@@ -538,16 +538,16 @@ function renderMetaZoneStrip(confCounts, total) {
       title: '헷갈리다 틀림',
       sub: "2개 보기 사이 고민 (확신 '중')",
       tip: '가장 빨리 오르는 구간 — 결정적 단서 1개만 집중 훈련',
-      cardCls: 'border-amber-200 bg-amber-50/60 hover:border-amber-500',
-      titleCls: 'text-amber-900',
-      dotCls: 'bg-amber-500',
+      cardCls: 'bg-white border-slate-300 hover:border-slate-700',
+      titleCls: 'text-slate-900',
+      dotCls: 'bg-slate-600',
     },
     {
       key: '하',
       title: '아예 몰라서 틀림',
       sub: "모르거나 시간 부족 (확신 '하')",
       tip: '정직한 기초 결손 — 핵심 어휘·구문·시간 배분 보강',
-      cardCls: 'border-slate-300 bg-slate-50 hover:border-[#003764]',
+      cardCls: 'bg-white border-slate-300 hover:border-[#003764]',
       titleCls: 'text-[#003764]',
       dotCls: 'bg-[#003764]',
     },
@@ -643,9 +643,9 @@ function renderEngCauseMatrix(list) {
       chip.addEventListener('click', () => drillDownArchive({ cause, confidence }));
       chipRow.appendChild(chip);
     };
-    addChip('착각(상)', b.상, 'bg-red-50 text-[#b91c1c] border-red-200 hover:bg-red-100', '상');
-    addChip('헷갈림(중)', b.중, 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100', '중');
-    addChip('모름(하)', b.하, 'bg-slate-100 text-[#003764] border-slate-300 hover:bg-slate-200', '하');
+    addChip('착각(상)', b.상, 'bg-white text-[#b91c1c] border-slate-300 hover:border-[#b91c1c]', '상');
+    addChip('헷갈림(중)', b.중, 'bg-white text-slate-800 border-slate-300 hover:border-slate-600', '중');
+    addChip('모름(하)', b.하, 'bg-white text-slate-600 border-slate-300 hover:border-slate-500', '하');
     if (chipRow.children.length > 0) row.appendChild(chipRow);
 
     el.appendChild(row);
@@ -676,7 +676,7 @@ function renderTopBreakdownStrip(list) {
     const [type, cause] = key.split('|||');
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'px-2.5 py-1 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 hover:border-[#003764] text-slate-800 font-semibold transition tabular-nums';
+    btn.className = 'px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 hover:border-[#003764] text-slate-800 font-semibold transition tabular-nums';
     btn.textContent = `${idx + 1}위 ${type} × ${cause} (${count}건)`;
     btn.addEventListener('click', () => drillDownArchive({ type, cause }));
     strip.appendChild(btn);
@@ -774,7 +774,7 @@ function renderActiveFilterChips() {
   chips.forEach((chip) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#003764]/10 text-[#003764] border border-[#003764]/25 hover:bg-[#003764]/20 transition';
+    btn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-white text-[#003764] border border-[#003764] hover:bg-slate-50 transition';
     btn.textContent = `${chip.label} ×`;
     btn.addEventListener('click', () => {
       archiveFilters[chip.key] = 'ALL';
@@ -843,10 +843,10 @@ function renderArchive() {
     card.innerHTML = `
       <div class="flex items-start justify-between gap-2">
         <div class="flex flex-wrap gap-1.5">
-          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-300">${escapeHtml(r.유형 || '기타')}</span>
-          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-red-50 text-[#b91c1c] border border-red-200">${escapeHtml(cause)}</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white text-slate-900 border border-slate-300">${escapeHtml(r.유형 || '기타')}</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white text-[#b91c1c] border border-slate-300">${escapeHtml(cause)}</span>
           ${conf ? `<span class="px-2 py-0.5 rounded text-[11px] font-semibold border ${confidenceBadgeClass(conf)}">${escapeHtml(confidenceLabel(conf))}</span>` : ''}
-          ${diff ? `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">난이도: ${escapeHtml(diff)}</span>` : ''}
+          ${diff ? `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white text-slate-600 border border-slate-300">난이도: ${escapeHtml(diff)}</span>` : ''}
         </div>
         <span class="px-2 py-0.5 rounded text-[11px] font-semibold shrink-0 border ${isDone ? 'bg-[#003764] text-white border-[#003764]' : 'bg-white text-slate-700 border-slate-300'}">${escapeHtml(r.재풀이여부 || '미완료')}</span>
       </div>
