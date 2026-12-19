@@ -110,10 +110,21 @@
           <p id="kpiTopType" class="text-lg sm:text-xl font-bold text-slate-900 mt-2 truncate">-</p>
           <p id="kpiTopTypeCount" class="text-[11px] text-slate-500 mt-1">0건 누적</p>
         </div>
-        <div class="bg-white rounded-md p-5 border border-slate-300 border-l-4 border-l-[#b91c1c]">
-          <p class="text-xs font-semibold text-slate-500">메타인지 과신율</p>
+        <button type="button" id="kpiIllusionCard" class="w-full text-left bg-white rounded-md p-5 border border-slate-300 border-l-4 border-l-[#b91c1c] hover:border-[#b91c1c] hover:shadow-sm transition cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#b91c1c]/30">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold text-slate-500 group-hover:text-[#b91c1c] transition">안다고 착각한 오답</p>
+            <span class="text-[11px] font-semibold text-[#b91c1c]">목록 보기 →</span>
+          </div>
           <p id="kpiOverconfidence" class="text-2xl sm:text-3xl font-extrabold text-[#b91c1c] mt-1 tabular-nums">0%</p>
-          <p id="kpiOverconfidenceSub" class="text-[11px] text-slate-500 mt-1">확신도 '상' 오답 비율</p>
+          <p id="kpiOverconfidenceSub" class="text-[11px] text-slate-500 mt-1">자신 있었는데 틀림 (확신 '상')</p>
+        </button>
+      </div>
+
+      <!-- 3-State Plain-Korean Understanding Strip -->
+      <div class="space-y-3">
+        <div id="metaZoneStrip" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        <div id="confidenceQualityTip" class="hidden px-4 py-2.5 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+          안내: 현재 확신도 '중' 비중이 높습니다. 다음 풀이부터 시험지에 <strong>✓(확실) / △(헷갈림) / ?(모름)</strong> 표시를 남기면 '안다고 착각한 오답' 진단이 훨씬 정확해집니다.
         </div>
       </div>
 
@@ -127,19 +138,20 @@
         </div>
         <div class="bg-white rounded-md p-6 border border-slate-300">
           <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
-            <h2 class="text-sm font-bold text-slate-900">오답원인(1차)별 분포</h2>
-            <span class="text-[11px] text-slate-500">막대 클릭 시 오답 목록 필터 이동</span>
+            <h2 class="text-sm font-bold text-slate-900">오답원인 × 이해 상태 (독해 단계별)</h2>
+            <span class="text-[11px] text-slate-500">원인·배지 클릭 시 목록 이동</span>
           </div>
-          <div id="causeDistContainer" class="space-y-2.5"></div>
+          <div id="causeDistContainer" class="space-y-3"></div>
         </div>
       </div>
 
       <div class="bg-white rounded-md p-6 border border-slate-300 border-l-4 border-l-[#003764]">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
-          <h2 class="text-sm font-bold text-slate-900">메타인지 자동 진단 요약</h2>
+          <h2 class="text-sm font-bold text-slate-900">한눈에 보는 학습 진단 요약</h2>
           <button type="button" id="goToArchiveBtn" class="text-xs font-bold text-[#003764] hover:underline self-start sm:self-auto">오답 목록 전체 보기</button>
         </div>
         <p id="diagnosisSummaryText" class="text-sm text-slate-700 leading-relaxed">데이터를 불러오는 중입니다...</p>
+        <div id="topBreakdownStrip" class="hidden flex flex-wrap items-center gap-2 pt-3 mt-3 border-t border-slate-200 text-xs"></div>
         <div id="difficultyStrip" class="hidden flex flex-wrap items-center gap-2 pt-3 mt-3 border-t border-slate-200 text-xs"></div>
       </div>
     </section>
@@ -167,6 +179,12 @@
         </select>
         <select id="filterCause" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
           <option value="ALL">전체 오답원인</option>
+        </select>
+        <select id="filterConfidence" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
+          <option value="ALL">전체 이해 상태</option>
+          <option value="상">안다고 착각 (확신 상)</option>
+          <option value="중">헷갈리다 틀림 (확신 중)</option>
+          <option value="하">아예 몰라서 틀림 (확신 하)</option>
         </select>
         <select id="filterDifficulty" class="px-3 py-2 rounded border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#003764]">
           <option value="ALL">전체 난이도</option>
@@ -261,13 +279,20 @@
           <button id="drawerToggleResolveBtn" type="button" class="px-2.5 py-1 rounded text-xs font-semibold border transition"></button>
         </div>
 
-        <div class="p-4 rounded-md bg-slate-50 border border-slate-300 space-y-2">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold text-slate-600">지문 원문</h3>
+        <div class="p-4 rounded-md bg-slate-50 border border-slate-300 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h3 class="text-xs font-bold text-slate-600">문제 · 지문 · 선지</h3>
+              <span id="drawerAnalysisQualityBadge" class="hidden px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200" title="기존 시트에 지문 전문 대신 2~3문장 요약본이 저장되어 있습니다. 새 오답부터는 전문과 발문이 저장됩니다.">요약본 저장됨</span>
+            </div>
             <button id="drawerOpenPhotoBtn" type="button" class="text-xs font-bold text-[#003764] hover:underline">원문 탭 보기</button>
           </div>
+          <div id="drawerQuestionBox" class="p-2.5 rounded bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 flex items-start justify-between gap-2">
+            <span id="drawerQuestionText"></span>
+            <span id="drawerQuestionTag" class="hidden shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">유형 기본 발문</span>
+          </div>
           <div id="drawerPassage" class="text-sm text-slate-900 leading-relaxed whitespace-pre-wrap"></div>
-          <div id="drawerChoices" class="text-xs text-slate-600 pt-1 whitespace-pre-wrap"></div>
+          <div id="drawerChoices" class="pt-2 border-t border-slate-200 space-y-1 text-xs sm:text-sm text-slate-800"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -290,7 +315,7 @@
         <!-- 4-Step Core Coaching Menu -->
         <div class="p-4 rounded-md bg-white border border-slate-300 space-y-4">
           <div class="flex items-center justify-between pb-2 border-b border-slate-200">
-            <h3 class="text-sm font-bold text-slate-900">4단계 메타인지 코칭</h3>
+            <h3 class="text-sm font-bold text-slate-900">4단계 복습 코칭</h3>
             <span class="text-[11px] text-slate-500">오프라인 분석 기반</span>
           </div>
 
@@ -354,14 +379,15 @@
         <div class="p-4 rounded-md bg-slate-50 border border-slate-300 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-xs font-bold text-slate-600">지문 전체 원문</h3>
-            <span id="drawerPassageQualityBadge" class="hidden px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">요약본 저장됨</span>
+            <span id="drawerPassageQualityBadge" class="hidden px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200" title="기존 시트에 지문 전문 대신 2~3문장 요약본이 저장되어 있습니다. 새 오답부터는 전문과 발문이 저장됩니다.">요약본 저장됨</span>
           </div>
+          <div id="drawerPhotoQuestionText" class="text-xs sm:text-sm font-bold text-slate-900 pb-2 border-b border-slate-200"></div>
           <div id="drawerPhotoPassageText" class="text-sm text-slate-900 leading-relaxed whitespace-pre-wrap"></div>
         </div>
 
         <div class="p-4 rounded-md bg-slate-50 border border-slate-300 space-y-2">
           <h3 class="text-xs font-bold text-slate-600">선택지</h3>
-          <div id="drawerPhotoChoicesText" class="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap"></div>
+          <div id="drawerPhotoChoicesText" class="space-y-1 text-sm text-slate-800 leading-relaxed"></div>
         </div>
       </div>
     </div>
@@ -394,7 +420,7 @@
           <button id="resetLocalOverridesBtn" type="button" class="px-4 py-2 rounded bg-white hover:bg-red-50 text-[#b91c1c] border border-red-200 text-xs font-semibold">로컬 변경 초기화</button>
         </div>
         <div class="pt-3 border-t border-slate-200">
-          <label class="block text-xs font-bold text-slate-700 mb-1">구글 시트 데이터 직접 붙여넣기 (TSV, A~Q열)</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1">구글 시트 데이터 직접 붙여넣기 (TSV, A~R열)</label>
           <textarea id="pasteTsvInput" rows="3" class="w-full px-3 py-2 rounded border border-slate-300 text-xs focus:outline-none focus:border-[#003764]" placeholder="시트 행을 복사하여 붙여넣으세요."></textarea>
           <button id="importPasteBtn" type="button" class="mt-2 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">붙여넣은 행 추가</button>
         </div>
