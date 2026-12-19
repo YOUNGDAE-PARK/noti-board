@@ -5,6 +5,7 @@ import {
   SEED_DOC_IDS,
   STORAGE_KEY,
 } from './defaultData.js';
+import { PAYOUTS_LOG_KEY } from './routines.js';
 import { formatDate } from './utils.js';
 
 function mergeSeedDocs(targetState) {
@@ -211,7 +212,41 @@ export function createBoardStore({ boardSync = null } = {}) {
         store.state.routineLogs[store.ui.routineDateStr] = {};
       }
       const dayLogs = store.state.routineLogs[store.ui.routineDateStr];
-      dayLogs[name] = !dayLogs[name];
+      if (dayLogs[name]) {
+        delete dayLogs[name];
+        if (Object.keys(dayLogs).length === 0) {
+          delete store.state.routineLogs[store.ui.routineDateStr];
+        }
+      } else {
+        dayLogs[name] = true;
+      }
+      store.saveState(true);
+    },
+
+    addRoutinePayout({ date, amount, memo } = {}) {
+      const numericAmount = Math.round(Number(amount));
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) return false;
+      if (!store.state.routineLogs) store.state.routineLogs = {};
+      if (!Array.isArray(store.state.routineLogs[PAYOUTS_LOG_KEY])) {
+        store.state.routineLogs[PAYOUTS_LOG_KEY] = [];
+      }
+      store.state.routineLogs[PAYOUTS_LOG_KEY].push({
+        id: `p_${Date.now()}`,
+        date: String(date || formatDate(new Date())).trim(),
+        amount: numericAmount,
+        memo: String(memo || '').trim(),
+      });
+      store.saveState(true);
+      return true;
+    },
+
+    deleteRoutinePayout(id) {
+      if (!store.state.routineLogs || !Array.isArray(store.state.routineLogs[PAYOUTS_LOG_KEY])) {
+        return;
+      }
+      store.state.routineLogs[PAYOUTS_LOG_KEY] = store.state.routineLogs[PAYOUTS_LOG_KEY].filter(
+        (entry) => String(entry?.id || '') !== String(id || '')
+      );
       store.saveState(true);
     },
 

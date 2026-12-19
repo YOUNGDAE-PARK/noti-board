@@ -3,8 +3,13 @@ import {
   MEMO_COLOR_OPTIONS,
   UNLOCK_SESSION_KEY,
 } from './defaultData.js';
+import {
+  ROUTINE_POINT_UNIT,
+  computeRoutineStats,
+  formatWon,
+} from './routines.js';
 import { setSyncStatus } from './store.js';
-import { escapeHtml, formatDate, toGooglePreviewUrl } from './utils.js';
+import { ICONS, escapeHtml, formatDate, toGooglePreviewUrl } from './utils.js';
 
 export async function openDocPreview(doc) {
   if (!doc) return;
@@ -301,4 +306,145 @@ export function submitSettingsForm(store, { onApplyLock, onRenderAll, onPullRemo
   } else {
     alert('설정이 저장되었습니다.');
   }
+}
+
+function renderRoutineLedgerBody(container, store, { onChanged, onJumpDate } = {}) {
+  const stats = computeRoutineStats(store.state.routineLogs, store.state.routines || [], store.ui.routineDateStr);
+  const todayStr = formatDate(new Date());
+  const defaultAmount = stats.remainingPoints > 0 ? stats.remainingPoints : ROUTINE_POINT_UNIT;
+
+  const itemEntries = Object.entries(stats.byItem).sort((a, b) => {
+    if (b[1].count !== a[1].count) return b[1].count - a[1].count;
+    return a[0].localeCompare(b[0], 'ko');
+  });
+
+  const itemListHtml = itemEntries.length > 0
+    ? itemEntries
+        .map(
+          ([name, info]) => `
+          <div class="routine-ledger-row">
+            <span class="routine-ledger-item-name">${escapeHtml(name)}</span>
+            <span class="routine-ledger-meta tabular">${info.count}회 · <strong>${formatWon(info.points)}</strong></span>
+          </div>
+        `
+        )
+        .join('')
+    : '<div class="empty-state">집계할 루틴 항목이 없습니다</div>';
+
+  const payoutListHtml = stats.payouts.length > 0
+    ? stats.payouts
+        .map(
+          (p) => `
+          <div class="routine-ledger-row">
+            <div class="routine-payout-detail">
+              <span class="routine-payout-date tabular">${escapeHtml(p.date)}</span>
+              <span class="routine-payout-memo">${escapeHtml(p.memo || '포인트 정산')}</span>
+            </div>
+            <div class="routine-payout-right">
+              <strong class="routine-payout-amount tabular">-${formatWon(p.amount)}</strong>
+              <button type="button" class="btn btn-icon-sm" data-ledger-action="delete-payout" data-id="${escapeHtml(p.id)}" title="정산 기록 삭제" aria-label="정산 기록 삭제">${ICONS.close}</button>
+            </div>
+          </div>
+        `
+        )
+        .join('')
+    : '<div class="empty-state">아직 정산(지급) 내역이 없습니다</div>';
+
+  const historyListHtml = stats.dailyHistory.length > 0
+    ? stats.dailyHistory
+        .map(
+          (day) => `
+          <div class="routine-ledger-row">
+            <div class="routine-history-main">
+              <button type="button" class="routine-date-jump tabular" data-ledger-action="jump-date" data-date="${escapeHtml(day.date)}">${escapeHtml(day.date)}</button>
+              <div class="routine-item-tags">
+                ${day.items.map((name) => `<span class="routine-tag">${escapeHtml(name)}</span>`).join('')}
+              </div>
+            </div>
+            <span class="routine-ledger-meta tabular"><strong>+${formatWon(day.points)}</strong></span>
+          </div>
+        `
+        )
+        .join('')
+    : '<div class="empty-state">완료된 루틴 기록이 없습니다</div>';
+
+  container.innerHTML = `
+    <div class="routine-ledger-kpis">
+      <div class="routine-kpi">
+        <span class="routine-kpi-label">총 누적 완료</span>
+        <strong class="routine-kpi-value tabular">${stats.totalCount}개</strong>
+        <span class="routine-kpi-sub tabular">${formatWon(stats.totalPoints)} (1개당 ${formatWon(ROUTINE_POINT_UNIT)})</span>
+      </div>
+      <div class="routine-kpi">
+        <span class="routine-kpi-label">정산(지급) 완료</span>
+        <strong class="routine-kpi-value tabular">${formatWon(stats.paidPoints)}</strong>
+        <span class="routine-kpi-sub tabular">${stats.payouts.length}건 지급</span>
+      </div>
+      <div class="routine-kpi is-accent">
+        <span class="routine-kpi-label">현재 잔여 포인트</span>
+        <strong class="routine-kpi-value tabular">${formatWon(stats.remainingPoints)}</strong>
+        <span class="routine-kpi-sub tabular">누적 활동 ${stats.activeDays}일</span>
+      </div>
+    </div>
+
+    <section class="routine-ledger-section">
+      <h4 class="routine-ledger-heading">항목별 누적 현황</h4>
+      <div class="routine-ledger-list">${itemListHtml}</div>
+    </section>
+
+    <section class="routine-ledger-section">
+      <h4 class="routine-ledger-heading">포인트 정산(지급) 등록</h4>
+      <form id="routinePayoutForm" class="routine-payout-form">
+        <input type="date" id="payoutDateInput" value="${todayStr}" required aria-label="정산 날짜" />
+        <input type="number" id="payoutAmountInput" value="${defaultAmount}" min="${ROUTINE_POINT_UNIT}" step="${ROUTINE_POINT_UNIT}" required aria-label="정산 금액(원)" placeholder="금액(원)" />
+        <input type="text" id="payoutMemoInput" placeholder="예: 용돈 지급" aria-label="정산 메모" />
+        <button type="submit" class="btn btn-sm btn-primary">정산 등록</button>
+      </form>
+      <div class="routine-ledger-list">${payoutListHtml}</div>
+    </section>
+
+    <section class="routine-ledger-section">
+      <h4 class="routine-ledger-heading">날짜별 완료 기록 (최신순)</h4>
+      <div class="routine-ledger-list">${historyListHtml}</div>
+    </section>
+  `;
+
+  const form = container.querySelector('#routinePayoutForm');
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const date = container.querySelector('#payoutDateInput')?.value || todayStr;
+    const amount = Number(container.querySelector('#payoutAmountInput')?.value || 0);
+    const memo = container.querySelector('#payoutMemoInput')?.value || '';
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const added = store.addRoutinePayout({ date, amount, memo });
+    if (added) {
+      if (onChanged) onChanged();
+      renderRoutineLedgerBody(container, store, { onChanged, onJumpDate });
+    }
+  });
+
+  container.querySelectorAll('[data-ledger-action="delete-payout"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!confirm('이 정산 기록을 삭제할까요?')) return;
+      store.deleteRoutinePayout(btn.dataset.id);
+      if (onChanged) onChanged();
+      renderRoutineLedgerBody(container, store, { onChanged, onJumpDate });
+    });
+  });
+
+  container.querySelectorAll('[data-ledger-action="jump-date"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dateStr = btn.dataset.date;
+      if (dateStr && onJumpDate) onJumpDate(dateStr);
+      document.getElementById('routineLedgerModal')?.classList.add('hidden');
+    });
+  });
+}
+
+export function openRoutineLedgerModal(store, hooks = {}) {
+  const modal = document.getElementById('routineLedgerModal');
+  const body = document.getElementById('routineLedgerBody');
+  if (!modal || !body) return;
+  renderRoutineLedgerBody(body, store, hooks);
+  modal.classList.remove('hidden');
 }

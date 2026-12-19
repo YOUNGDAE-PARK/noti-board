@@ -7,6 +7,7 @@ import {
   openDocPreview,
   openEventModal,
   openMemoModal,
+  openRoutineLedgerModal,
   openSettingsModal,
   submitSettingsForm,
 } from './modals.js';
@@ -201,6 +202,15 @@ function bindDelegatedBoardActions(store) {
     'toggle-routine': (el) => {
       store.toggleRoutine(el.dataset.name);
       renderRoutines(store);
+    },
+    'open-routine-ledger': () => {
+      openRoutineLedgerModal(store, {
+        onChanged: () => renderRoutines(store),
+        onJumpDate: (dateStr) => {
+          store.ui.routineDateStr = dateStr;
+          renderRoutines(store);
+        },
+      });
     },
     'delete-item': (el) => {
       if (!confirm('이 항목을 삭제할까요?')) return;

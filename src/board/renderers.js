@@ -1,5 +1,10 @@
 import { DEFAULT_VISIBLE_COUNT, UPCOMING_EVENT_WINDOW_DAYS } from './defaultData.js';
 import {
+  ROUTINE_POINT_UNIT,
+  computeRoutineStats,
+  formatWon,
+} from './routines.js';
+import {
   ICONS,
   escapeHtml,
   extractSearchSnippet,
@@ -27,7 +32,8 @@ export function renderRoutines(store) {
 
   const routines = store.state.routines || [];
   const dayLogs = (store.state.routineLogs && store.state.routineLogs[routineDateStr]) || {};
-  const doneCount = routines.filter((name) => Boolean(dayLogs[name])).length;
+  const stats = computeRoutineStats(store.state.routineLogs, routines, routineDateStr);
+  const doneCount = stats.activeDateCount;
   const allDone = routines.length > 0 && doneCount === routines.length;
 
   summaryEl.textContent = `${doneCount} / ${routines.length} 완료`;
@@ -40,6 +46,20 @@ export function renderRoutines(store) {
     progressBar.classList.toggle('all-done', allDone);
   }
 
+  const pointsBar = document.getElementById('routinePointsBar');
+  if (pointsBar) {
+    const balanceHtml = stats.paidPoints > 0
+      ? ` · 잔여 <strong class="routine-points-accent">${formatWon(stats.remainingPoints)}</strong>`
+      : '';
+    pointsBar.innerHTML = `
+      <div class="routine-points-info">
+        <div class="routine-points-main">총 누적 <strong>${stats.totalCount}개 · ${formatWon(stats.totalPoints)}</strong>${balanceHtml}</div>
+        <div class="routine-points-sub">선택일 +${formatWon(stats.activeDatePoints)} (1개당 ${formatWon(ROUTINE_POINT_UNIT)})</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline" data-action="open-routine-ledger">누적 관리</button>
+    `;
+  }
+
   if (routines.length === 0) {
     container.innerHTML = '<div class="empty-state">설정에서 루틴 항목을 추가해 주세요</div>';
     return;
@@ -48,6 +68,8 @@ export function renderRoutines(store) {
   container.innerHTML = routines
     .map((name) => {
       const checked = Boolean(dayLogs[name]);
+      const itemCount = stats.byItem[name]?.count || 0;
+      const countHtml = itemCount > 0 ? `<span class="routine-item-count">${itemCount}회</span>` : '';
       return `
         <button
           type="button"
@@ -57,6 +79,7 @@ export function renderRoutines(store) {
         >
           <span class="routine-check-box" aria-hidden="true">${checked ? ICONS.check : ''}</span>
           <span>${escapeHtml(name)}</span>
+          ${countHtml}
         </button>
       `;
     })
