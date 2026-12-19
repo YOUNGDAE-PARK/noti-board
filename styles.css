@@ -360,14 +360,14 @@
   margin-top: var(--space-2xs);
 }
 
-/* 상단 벤토 그리드: 데스크톱 좌(루틴·D-Day) 우(메모) / 모바일 루틴 -> 메모 -> D-Day */
+/* 상단 벤토 그리드: 데스크톱 좌(루틴·캘린더&D-Day) 우(메모) / 모바일 루틴 -> 메모 -> 캘린더&D-Day */
 .top-bento-grid {
   display: grid;
   grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
   grid-template-rows: max-content 1fr;
   grid-template-areas:
     "routine memo"
-    "dday memo";
+    "cal memo";
   gap: var(--space-lg);
   align-items: start;
 }
@@ -376,8 +376,8 @@
   grid-area: routine;
 }
 
-.dday-section {
-  grid-area: dday;
+.calendar-section {
+  grid-area: cal;
 }
 
 .memo-section {
@@ -392,10 +392,24 @@
   align-content: start;
 }
 
-/* D-Day 목록 (Ink: 1px ink rule + hairline rows) */
-.dday-section .section-header {
+/* D-Day 목록 (가족 캘린더 섹션 하단 통합) */
+.dday-subsection {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.dday-sub-header {
   align-items: center;
   margin-bottom: var(--space-sm);
+}
+
+.section-subtitle {
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-ink);
+  margin: 0;
 }
 
 .dday-grid {
@@ -941,14 +955,12 @@
   color: var(--color-ink-2);
 }
 
-/* 하단 2단 그리드: 데스크톱 좌(문서·북마크) 우(캘린더) / 모바일 문서 -> 캘린더 -> 북마크 */
+/* 하단 2단 그리드: 데스크톱 좌(문서) 우(북마크) / 모바일 문서 -> 북마크 */
 .main-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  grid-template-rows: max-content 1fr;
-  grid-template-areas:
-    "docs cal"
-    "bookmarks cal";
+  grid-template-rows: auto;
+  grid-template-areas: "docs bookmarks";
   gap: var(--space-lg);
   align-items: start;
 }
@@ -959,10 +971,6 @@
 
 .bookmarks-section {
   grid-area: bookmarks;
-}
-
-.calendar-section {
-  grid-area: cal;
 }
 
 /* 필터 탭 */
@@ -1611,14 +1619,13 @@
     grid-template-areas:
       "routine"
       "memo"
-      "dday";
+      "cal";
   }
   .main-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
     grid-template-areas:
       "docs"
-      "cal"
       "bookmarks";
   }
   .search-box input {
